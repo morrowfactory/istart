@@ -25,7 +25,10 @@ final class Launcher: ObservableObject {
                 storageError = false
             } catch { storageError = true }
             purgeBackup = false
-            if oldValue.language != library.language { computer = LocalSources.computer(chinese: zh) }
+            if oldValue.language != library.language {
+                message = ""
+                computer = LocalSources.computer(chinese: zh)
+            }
             if oldValue.shortcut != library.shortcut { configureHotKey() }
             if oldValue.spotlight != library.spotlight { refreshDocuments() }
             if oldValue.browser != library.browser { refreshBrowser() }
@@ -35,7 +38,7 @@ final class Launcher: ObservableObject {
     }
     @Published private(set) var rows = [Entry]()
     @Published var section = SectionID.apps {
-        didSet { query = ""; settings = false; focusSearch() }
+        didSet { message = ""; query = ""; settings = false; focusSearch() }
     }
     @Published var query = "" { didSet { updateResults() } }
     @Published var selected = 0

@@ -56,11 +56,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handle(event) == true ? nil : event
         }
-        if testing {
-            runUITest(root: root)
-            return
-        }
-
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let installed = InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
             guard let context else { return OSStatus(eventNotHandledErr) }
@@ -68,6 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), nil)
         if installed == noErr { registerHotKey() }
+        if testing {
+            runUITest(root: root)
+            return
+        }
         NSWorkspace.shared.notificationCenter.addObserver(model!, selector: #selector(Launcher.activated(_:)),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         model.refresh()
@@ -170,7 +169,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func runUITest(root: URL) {
         model.library.language = .zh
         model.library.allApps = true
-        model.shortcutName = "⌥ Space"
+        precondition(hotKey != nil && !model.shortcutName.isEmpty)
+        model.library.shortcut = false
+        precondition(hotKey == nil && model.shortcutName.isEmpty)
+        model.library.shortcut = true
+        precondition(hotKey != nil && !model.shortcutName.isEmpty)
+        print("iStart hotkey registration passed: \(model.shortcutName)")
         model.refresh()
         show()
         var attempts = 0
@@ -214,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.section = .mac
             model.library.sidebar = false
             model.library.language = .en
-            precondition(model.rows.contains { $0.title == "System Settings" })
+            precondition(model.message.isEmpty && model.rows.contains { $0.title == "System Settings" })
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 take("mac-en")
                 self.model.settings = true
