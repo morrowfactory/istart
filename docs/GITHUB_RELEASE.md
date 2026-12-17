@@ -2,6 +2,12 @@
 
 # Publishing GitHub previews
 
+## Mac
+
+Use `release-macos.yml` with the latest `main` SHA, its successful `macos.yml` push run ID and the explicit approval note. Both architecture jobs must pass on the same image. The Mac version comes from its own Info.plist. Only the universal DMG, its SHA-256 file and `mac-release-manifest.json` go to the independent `mac-v…` prerelease. The workflow uses the `github-release` environment, checks the tag and downloads all three assets for comparison. It never sets Latest. Preserve the previous Mac image for rollback. For a first preview, quit and remove the app, keeping personal data. Withdraw a faulty preview through the approved GitHub process and use a new tag for a fix.
+
+## Windows
+
 Installers are published to this repository's GitHub Releases; no remote application server is involved. Merge the PR first, then use the successful build artifact from `main`. Do not substitute a locally built installer for the CI artifact.
 
 1. Fetch the latest full `origin/main` SHA and wait for that SHA's successful `build.yml` push/main run. CI verifies that DLL `ProductVersion` contains the checked-out SHA and completes core, layout, and isolated first/overwrite/uninstall checks.

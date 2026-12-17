@@ -6,7 +6,7 @@ Mac 预览版使用 SwiftUI 和 AppKit，目标系统为 macOS 13 及以上。Ap
 
 ## 安装与使用
 
-1. 在 [Mac 构建记录](https://github.com/morrowfactory/istart/actions/workflows/macos.yml)中选择两个任务均通过的提交，下载临时产物 `iStart-Mac-universal`。解压后可用 `shasum -a 256 -c *.dmg.sha256` 校验。随包的 `source-commit.txt` 标明来源提交。
+1. [下载 Mac 0.1.0-preview.1 通用安装包](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg)。[Mac 独立发布页](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) 提供校验文件和来源清单 `mac-release-manifest.json`。将校验文件与 DMG 放在同一目录，可运行 `shasum -a 256 -c iStart-Mac-*.dmg.sha256` 校验。
 2. 打开 DMG，把 **iStart** 拖到「应用程序」，推出映像，再从「应用程序」启动。预览版使用本机临时签名，未使用 Developer ID 签名或通过 Apple 公证。首次打开可能收到安全提示，请核实来源并参阅 [Apple 指南](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。请保留系统安全保护。
 3. 点击菜单栏的蓝色图标或按 **⌥ 空格** 打开。若该组合已被占用，会尝试 **⌃⌥ 空格**，底栏显示实际组合。按 Esc 清空搜索或收起菜单。点击底栏电源图标或按 ⌘Q 退出 iStart。
 4. 用 ⌘1 至 ⌘5 切换入口，⌘F 聚焦搜索，方向键选择，回车打开。点击加号或从访达拖入项目。右键可以在访达显示、保存、移除或隐藏。移除和隐藏都保留原件。

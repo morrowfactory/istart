@@ -295,7 +295,10 @@ private struct SettingsView: View {
                     }.disabled(model.library.hidden.isEmpty)
                     Button(model.t("清除 iStart 使用记录", "Clear iStart activity"), action: model.clearHistory)
                     Spacer()
-                    Text("iStart · " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
+                    let info = Bundle.main.infoDictionary
+                    let version = info?["CFBundleShortVersionString"] as? String ?? ""
+                    let build = info?["CFBundleVersion"] as? String ?? ""
+                    Text("iStart for Mac · \(version)-preview.\(build)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

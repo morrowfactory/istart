@@ -11,9 +11,9 @@ mkdir -p "$bundle/MacOS" "$bundle/Resources"
 cp "$src/Info.plist" "$bundle/"
 sha=$(git rev-parse HEAD)
 plutil -insert IStartSourceCommit -string "$sha" "$bundle/Info.plist"
-version=$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")
+version=$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")-preview.$(plutil -extract CFBundleVersion raw "$bundle/Info.plist")
 target=$(plutil -extract LSMinimumSystemVersion raw "$bundle/Info.plist")
-name="iStart-Mac-$version-preview-universal.dmg"
+name="iStart-Mac-$version-universal.dmg"
 
 brand=src/IStart.App/Assets/Brand/istart.png
 cp "$brand" "$bundle/Resources/istart.png"

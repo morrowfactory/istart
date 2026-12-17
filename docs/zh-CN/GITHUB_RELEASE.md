@@ -2,6 +2,12 @@
 
 # GitHub 预览版发布
 
+## Mac
+
+手动运行 `release-macos.yml`，输入最新 `main` 的完整提交、该提交通过的 `macos.yml` 主线推送构建编号和明确授权记录。两种架构必须验证同一映像。Mac 独立读取自己的 Info.plist 版本，在 `github-release` 环境中仅将通用 DMG、SHA-256 文件和 `mac-release-manifest.json` 发布到 `mac-v…` 独立预览页，不设为 Latest。发布后核对标签并重新下载三个附件逐一校验。回退保留上一个已验证的 Mac 映像，首版可退出并移除应用，保留个人资料。异常版本按授权的 GitHub 流程撤回，修复使用新标签。
+
+## Windows
+
 安装包发布到本仓库 GitHub Releases；无需远程服务器部署。先合并 PR，再使用 main 的成功构建产物，禁止上传本机安装包替代 CI 产物。
 
 1. 获取最新 origin/main 完整 SHA，等待该 SHA 的 build.yml push/main 构建成功。构建验证 DLL ProductVersion 包含当前检出 SHA，并完成核心、布局及隔离安装/覆盖/卸载检查。

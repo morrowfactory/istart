@@ -6,7 +6,7 @@ The native SwiftUI and AppKit preview targets macOS 13 or later. One universal a
 
 ## Installation and controls
 
-1. Choose a [Mac build](https://github.com/morrowfactory/istart/actions/workflows/macos.yml) with both jobs passing. Download and extract the temporary `iStart-Mac-universal` artifact. Check the disk image with `shasum -a 256 -c *.dmg.sha256`. The source revision is in `source-commit.txt`.
+1. [Download iStart for Mac 0.1.0-preview.1](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg). The [Mac release page](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) includes the checksum and `mac-release-manifest.json`. Download the checksum alongside the DMG to verify with `shasum -a 256 -c iStart-Mac-*.dmg.sha256`.
 2. Open the DMG, drag **iStart** to Applications, eject the image and launch the installed app. This preview has an ad hoc signature. It lacks Developer ID signing and Apple notarization. macOS may warn on first launch. Verify the source and consult [Apple’s guide](https://support.apple.com/guide/mac-help/mh40616/mac). Keep system security protections enabled.
 3. Click the blue menu bar icon or press **Option-Space**. If busy, iStart tries **Control-Option-Space**. The footer shows the active shortcut. Esc clears a search or dismisses the panel. The footer power icon and Command-Q quit iStart.
 4. Command-1 through Command-5 change views. Command-F focuses search. Use the arrow keys to select and Return to open. Click Add or drop items from Finder. Right-click to reveal, save, remove or hide. Removing or hiding a shortcut leaves its target intact.

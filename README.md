@@ -2,7 +2,12 @@
 
 # iStart
 
-[iStart for Mac](docs/MACOS.md) is a separate native menu bar preview for macOS 13 and later on Apple silicon and Intel. The download and release notes below cover Windows.
+| Platform | Independent preview | Download |
+| --- | --- | --- |
+| [Mac](docs/MACOS.md) · macOS 13+, Apple silicon and Intel | [Mac 0.1.0-preview.1](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) | [Universal DMG](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg) |
+| Windows 10/11 · x64 | [Windows 0.2.0-preview.35](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.35) | [Windows installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.35/iStart-Setup-0.2.0-preview.35.exe) |
+
+## iStart for Windows
 
 A compact, personal Windows Start menu for frequently used apps, recent files, folders, and websites. Keep everyday shortcuts together and your desktop clear.
 

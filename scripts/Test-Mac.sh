@@ -9,6 +9,10 @@ trap 'hdiutil detach "$mount"' EXIT
 app="$mount/iStart.app"
 test "$(readlink "$mount/Applications")" = /Applications
 test "$(plutil -extract IStartSourceCommit raw "$app/Contents/Info.plist")" = "$(git rev-parse HEAD)"
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+build=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
+test -f "iStart-Mac-$version-preview.$build-universal.dmg"
+echo "iStart for Mac $version-preview.$build $(git rev-parse HEAD)"
 codesign --verify --strict --verbose=2 "$app"
 lipo "$app/Contents/MacOS/iStart" -verify_arch x86_64 arm64
 echo "Testing $(uname -m) $(sw_vers -productVersion)"

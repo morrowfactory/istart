@@ -1,0 +1,63 @@
+name: GitHub 独立发布 iStart for Mac
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: 最新 main 的完整提交 SHA
+        required: true
+        type: string
+      build_run_id:
+        description: 同一提交通过双架构验证的 macos.yml 主线构建编号
+        required: true
+        type: string
+      approval_note:
+        description: 本次 Mac 独立发布的明确授权记录
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: github-preview-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-release
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RELEASE_SHA: ${{ inputs.release_sha }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      RELEASE_APPROVAL: ${{ inputs.approval_note }}
+    steps:
+      - name: 确认主线和 Mac 构建来源
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == morrowfactory/istart && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$RELEASE_SHA" == "$GITHUB_SHA" && "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$RELEASE_SHA"
+          workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/macos.yml" --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" |
+            jq -e --argjson workflow "$workflow" '.workflow_id == $workflow and .event == "push"
+              and .head_branch == "main" and .head_sha == env.RELEASE_SHA and .conclusion == "success"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/jobs" |
+            jq -e '[.jobs[] | select(.conclusion == "success") | .name] | sort == ["build","intel"]'
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: iStart-Mac-universal
+          path: release-artifacts
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+      - name: 仅发布 Mac 通用映像、校验文件和来源清单并回读验证
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/Publish-Mac.py
