@@ -12,14 +12,14 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: 编译通用应用、验证核心逻辑并制作磁盘映像
         run: bash scripts/Build-Mac.sh
       - name: 在 Apple 芯片上挂载并验证应用与窗口
         run: bash scripts/Test-Mac.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: iStart-Mac-universal
           path: |
@@ -28,7 +28,7 @@ jobs:
             artifacts/macos/source-commit.txt
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: iStart-Mac-views
           path: artifacts/macos/screens.*/*.png
@@ -38,10 +38,10 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: iStart-Mac-universal
           path: artifacts/macos

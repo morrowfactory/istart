@@ -10,7 +10,7 @@ app="$mount/iStart.app"
 test "$(readlink "$mount/Applications")" = /Applications
 test "$(plutil -extract IStartSourceCommit raw "$app/Contents/Info.plist")" = "$(git rev-parse HEAD)"
 codesign --verify --strict --verbose=2 "$app"
-lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/iStart"
+lipo "$app/Contents/MacOS/iStart" -verify_arch x86_64 arm64
 echo "Testing $(uname -m) $(sw_vers -productVersion)"
 screens=$(mktemp -d "$PWD/screens.XXXXXX")
 cd "$screens"

@@ -29,7 +29,7 @@ for arch in arm64 x86_64; do
 done
 binary="$bundle/MacOS/iStart"
 lipo -create "$work/iStart-arm64" "$work/iStart-x86_64" -output "$binary"
-lipo -verify_arch arm64 x86_64 "$binary"
+lipo "$binary" -verify_arch arm64 x86_64
 codesign --force --sign - --timestamp=none "$work/image/iStart.app"
 codesign --verify --strict --verbose=2 "$work/image/iStart.app"
 
