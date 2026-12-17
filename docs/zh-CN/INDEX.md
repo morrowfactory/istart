@@ -11,6 +11,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [README.md](README.md) | 项目概览、安装与使用 |
+| [MACOS.md](MACOS.md) | 苹果电脑预览版、安装、快捷键与数据来源 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 架构与恢复边界 |
 | [VISION.md](VISION.md) | 产品愿景与原则 |
 | [EXECUTION_PLAN.md](EXECUTION_PLAN.md) | 执行计划与剩余门槛 |

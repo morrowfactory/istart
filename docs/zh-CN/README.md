@@ -2,6 +2,13 @@
 
 # iStart
 
+| 平台 | 独立预览版本 | 下载 |
+| --- | --- | --- |
+| [苹果电脑版](MACOS.md) · macOS 13 及以上，Apple 芯片和 Intel | [Mac 0.1.0-preview.1](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) | [Mac 通用 DMG](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg) |
+| Windows 10/11 · x64 | [Windows 0.2.0-preview.35](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.35) | [Windows 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.35/iStart-Setup-0.2.0-preview.35.exe) |
+
+## iStart Windows 版
+
 把常用软件、最近文件、文件夹和网站集中到一个紧凑的 Windows 个人开始菜单，让桌面更清爽。
 
 **0.2.0-preview.35 预览版**

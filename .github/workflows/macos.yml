@@ -1,0 +1,49 @@
+name: macOS 构建与验证
+on:
+  push:
+    branches: [main, codex/macos-preview]
+    paths: ['src/IStart.Mac/**', 'src/IStart.App/Assets/Brand/istart.png', 'tests/Mac/**', 'scripts/*-Mac.sh', '.github/workflows/macos.yml']
+  pull_request:
+    paths: ['src/IStart.Mac/**', 'src/IStart.App/Assets/Brand/istart.png', 'tests/Mac/**', 'scripts/*-Mac.sh', '.github/workflows/macos.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 编译通用应用、验证核心逻辑并制作磁盘映像
+        run: bash scripts/Build-Mac.sh
+      - name: 在 Apple 芯片上挂载并验证应用与窗口
+        run: bash scripts/Test-Mac.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: iStart-Mac-universal
+          path: |
+            artifacts/macos/*.dmg
+            artifacts/macos/*.sha256
+            artifacts/macos/source-commit.txt
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        with:
+          name: iStart-Mac-views
+          path: artifacts/macos/screens.*/*.png
+          retention-days: 7
+  intel:
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: iStart-Mac-universal
+          path: artifacts/macos
+      - name: 在 Intel 上验证同一映像、启动和界面
+        run: bash scripts/Test-Mac.sh

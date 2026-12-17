@@ -11,6 +11,7 @@ The guides describe current behavior. Historical records retain their original v
 | Document | Contents |
 | --- | --- |
 | [README.md](../README.md) | Overview, installation, and usage |
+| [MACOS.md](MACOS.md) | Mac preview, installation, keyboard controls and data sources |
 | [ARCHITECTURE.md](../ARCHITECTURE.md) | Architecture and recovery boundaries |
 | [VISION.md](../VISION.md) | Product vision and principles |
 | [EXECUTION_PLAN.md](../EXECUTION_PLAN.md) | Execution plan and remaining gates |
