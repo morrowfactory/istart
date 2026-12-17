@@ -2,6 +2,8 @@
 
 # iStart
 
+[iStart for Mac](docs/MACOS.md) is a separate native menu bar preview for macOS 13 and later on Apple silicon and Intel. The download and release notes below cover Windows.
+
 A compact, personal Windows Start menu for frequently used apps, recent files, folders, and websites. Keep everyday shortcuts together and your desktop clear.
 
 **0.2.0-preview.35**

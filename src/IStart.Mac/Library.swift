@@ -111,12 +111,12 @@ struct Library: Codable {
         }
     }
 
-    func results(for section: SectionID, query: String, sources: [Entry]) -> [Entry] {
+    func results(for section: SectionID, query: String, sources: [Entry], missing: Set<String> = []) -> [Entry] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let searchAll = section == .apps && (allApps || !term.isEmpty)
         var matches: [String: Entry] = [:]
         for entry in sources + Array(items.values) where entry.section == section {
-            guard section == .mac || !hidden.contains(entry.id) else { continue }
+            guard entry.safeToOpen, section == .mac || (!hidden.contains(entry.id) && !missing.contains(entry.id)) else { continue }
             var row = entry
             if let previous = matches[row.id] {
                 row.count += previous.count

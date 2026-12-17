@@ -15,6 +15,7 @@ final class Launcher: ObservableObject {
     private var folders: [Entry] = []
     private var computer: [Entry] = []
     private var documents: [Entry] = []
+    private var missing = Set<String>()
 
     @Published var library: Library {
         didSet {
@@ -84,10 +85,10 @@ final class Launcher: ObservableObject {
         case .apps: sources = appIndex + running
         case .files: sources = documents
         case .folders: sources = folders + documents
-        case .websites: sources = browserCache.values.flatMap { $0 }
+        case .websites: sources = LocalSources.groupSites(browserCache.values.flatMap { $0 })
         case .mac: sources = computer
         }
-        rows = library.results(for: section, query: query, sources: sources)
+        rows = library.results(for: section, query: query, sources: sources, missing: missing)
         selected = 0
     }
 
@@ -99,12 +100,15 @@ final class Launcher: ObservableObject {
         refreshDocuments()
         refreshBrowser()
         let chinese = zh
+        let local = library.items.values.filter { $0.url.isFileURL }
         worker.async {
+            let missing = Set(local.filter { !FileManager.default.fileExists(atPath: $0.url.path) }.map(\.id))
             let apps = LocalSources.applications()
             let folders = LocalSources.folders()
             let mac = LocalSources.computer(chinese: chinese)
             DispatchQueue.main.async {
                 self.refreshing = false
+                self.missing = missing
                 if !apps.isEmpty { self.appIndex = apps }
                 else { self.message = self.t("未能更新软件列表", "Could not refresh apps") }
                 self.folders = folders
@@ -228,7 +232,10 @@ final class Launcher: ObservableObject {
             return false
         }
         var next = library
-        for entry in additions { next.remember(entry, adding: true) }
+        for entry in additions {
+            missing.remove(entry.id)
+            next.remember(entry, adding: true)
+        }
         library = next
         section = first.section
         message = t("已添加 \(additions.count) 项", "Added \(additions.count)")

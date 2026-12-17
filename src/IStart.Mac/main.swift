@@ -156,8 +156,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard !model.settings else { return false }
         switch Int(event.keyCode) {
-        case kVK_UpArrow: model.move(-model.columns)
-        case kVK_DownArrow: model.move(model.columns)
+        case kVK_UpArrow: model.move(model.query.isEmpty ? -model.columns : -1)
+        case kVK_DownArrow: model.move(model.query.isEmpty ? model.columns : 1)
         case kVK_LeftArrow where model.query.isEmpty: model.move(-1)
         case kVK_RightArrow where model.query.isEmpty: model.move(1)
         case kVK_Return, kVK_ANSI_KeypadEnter: model.openSelected()
@@ -190,7 +190,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: check)
                 return
             }
-            precondition(panel.isVisible && model.rows.count > 5)
+            // Publishing the rows and SwiftUI drawing the grid happen on separate passes.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: checkGrid)
+        }
+        func checkGrid() {
+            precondition(panel.isVisible && model.rows.count > 5 && panel.isKeyWindow)
             take("apps-zh")
             model.move(1)
             precondition(model.selected == 1)
@@ -199,6 +203,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             toggle()
             precondition(!panel.isVisible && model.query.isEmpty)
             toggle()
+            precondition(model.add([URL(string: "https://example.org/path")!]))
+            precondition(model.section == .websites && model.rows.count == 1)
+            model.library.hidden.insert(model.rows[0].id)
+            precondition(model.rows.isEmpty)
+            model.library.hidden.removeAll()
+            precondition(model.rows.count == 1)
+            precondition(model.add([root]))
+            precondition(model.section == .folders && model.rows.contains { $0.url.path == root.standardizedFileURL.path })
             model.section = .mac
             model.library.sidebar = false
             model.library.language = .en

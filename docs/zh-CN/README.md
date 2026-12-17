@@ -2,6 +2,8 @@
 
 # iStart
 
+[iStart 苹果电脑版](MACOS.md) 提供独立的原生菜单栏预览版，目标系统为 macOS 13 及以上，适配 Apple 芯片和 Intel。下方安装包与版本说明适用于 Windows。
+
 把常用软件、最近文件、文件夹和网站集中到一个紧凑的 Windows 个人开始菜单，让桌面更清爽。
 
 **0.2.0-preview.35 预览版**

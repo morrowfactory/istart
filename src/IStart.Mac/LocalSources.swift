@@ -79,7 +79,7 @@ enum LocalSources {
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        var domains: [String: Entry] = [:]
+        var entries: [Entry] = []
         while true {
             let step = sqlite3_step(statement)
             if step == SQLITE_DONE { break }
@@ -88,14 +88,20 @@ enum LocalSources {
             let text = String(cString: raw)
             guard text.hasPrefix("https://") || text.hasPrefix("http://"),
                   var site = Entry.website(text, rootOnly: true) else { continue }
-            let date = Date(timeIntervalSince1970: sqlite3_column_double(statement, 2) / 1_000_000 - 11_644_473_600)
-            site.count = max(1, Int(sqlite3_column_int(statement, 1))) + (domains[site.title]?.count ?? 0)
-            site.last = max(date, domains[site.title]?.last ?? .distantPast)
-            if let current = domains[site.title], current.last > date {
-                var recent = current
-                recent.count = site.count
-                domains[site.title] = recent
-            } else { domains[site.title] = site }
+            site.last = Date(timeIntervalSince1970: sqlite3_column_double(statement, 2) / 1_000_000 - 11_644_473_600)
+            site.count = max(1, Int(sqlite3_column_int(statement, 1)))
+            entries.append(site)
+        }
+        return groupSites(entries)
+    }
+
+    static func groupSites(_ entries: [Entry]) -> [Entry] {
+        var domains: [String: Entry] = [:]
+        for site in entries {
+            guard let previous = domains[site.title] else { domains[site.title] = site; continue }
+            var latest = previous.last > site.last ? previous : site
+            latest.count = previous.count + site.count
+            domains[site.title] = latest
         }
         return Array(domains.values)
     }

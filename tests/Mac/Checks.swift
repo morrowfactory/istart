@@ -31,6 +31,7 @@ enum Checks {
         lib.remember(doc, adding: true)
         lib.remember(doc)
         precondition(lib.results(for: .files, query: "文档", sources: [doc]).count == 1)
+        precondition(lib.results(for: .files, query: "", sources: [], missing: [doc.id]).isEmpty)
         precondition(fm.fileExists(atPath: file.path))
 
         for invalid in ["file:///tmp/a", "javascript:alert(1)", "x://evil", "http://user:password@host",
@@ -74,6 +75,10 @@ enum Checks {
         let sites = try LocalSources.browserHistory(history)
         let after = try Data(contentsOf: history)
         precondition(before == after && sites.count == 1 && sites[0].count == 6 && sites[0].id == "https://example.org")
+        var older = Entry.website("http://example.org")!
+        older.count = 3
+        let merged = LocalSources.groupSites([older] + sites)
+        precondition(merged.count == 1 && merged[0].count == 9 && merged[0].id == "https://example.org")
         print("iStart core checks passed")
     }
 }
