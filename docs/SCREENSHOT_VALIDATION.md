@@ -2,6 +2,14 @@
 
 # Screenshot and annotation validation
 
+## Shortcut conflicts in preview.35
+
+Hover over the scissors or open **Settings → Screenshot shortcut** to see the active shortcut. If Alt+Shift+A is busy, iStart keeps a working binding. Otherwise it tries Ctrl+Alt+A, then Ctrl+Alt+Shift+A. Click the scissors if all combinations are busy. Reopen Settings to retry the preferred combination once it is free.
+
+The [Windows 11 trial](FOREGROUND_VALIDATION.md) confirmed that Ctrl+Alt+A opened capture and Esc closed it.
+
+## Earlier checks
+
 preview.20 development changes used Alt+Shift+A, as shown in the WeCom capture hint, as the default global shortcut, with alternate combinations and an Off option. The toolbar switched to icons and added double-click/Enter completion, right-click reselection, and redo. Fixtures checked shortcut mapping, rejection of unknown combinations, preference persistence, undo/redo, and clearing annotations on reselection. Actual shortcut conflicts, background activation, and simultaneous WeCom use still required interactive acceptance; fixture success did not cover them. Synthetic tests did not capture the real desktop.
 
 The screenshot feature originated in preview.19. Public availability is determined by GitHub Releases.

@@ -12,15 +12,15 @@ The interface follows the Windows display language by default. You can select Si
 
 [Download the Windows x64 installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.35/iStart-Setup-0.2.0-preview.35.exe) · [Release and checksums](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.35) · [All releases](https://github.com/morrowfactory/istart/releases)
 
-**Compatibility since preview.29:** Windows build 26300 supports an opt-in integration trial. Integration requires a valid Start button before installing input hooks. Detection prefers native Start child windows and falls back to UI Automation. See [Windows compatibility](docs/WINDOWS_COMPATIBILITY.md).
+| Windows 11 Fluent | Google |
+| --- | --- |
+| ![My Computer with top navigation](docs/prototypes/computer-windows-en.png) | ![My Computer with a side rail](docs/prototypes/computer-google-en.png) |
 
-Click the pinned iStart icon once to open the menu and again to dismiss it. Opening also restores a minimized window. If an unexpected exit pauses integration, use **+** at the bottom of the menu to retry. A normal restart retries a previously enabled preference. Uncheck the option in Settings to keep Windows Start.
+## Quick start
 
-**Fixed in preview.25:** discover used apps without Start-menu shortcuts, include FreeCAD's saved recent documents, prevent stale paths from consuming valid discovery slots, isolate history-source errors, search folders before limiting results, and refresh activity when returning to My Apps. See [Activity views](docs/ACTIVITY_VIEWS.md). Existing [themes](docs/THEME_VALIDATION.md), [updates](docs/UPDATES.md), and [integration recovery](docs/RESIDENT_VALIDATION.md) remain available.
-
-**Changed in preview.30:** iStart no longer creates a notification-area icon. Close hides the menu in the background; reopen it from its shortcut/taskbar icon or integrated Start entry points. Use Settings to disable integration or the menu's Exit button to quit.
-
-**Changed in preview.31:** My Apps reads local desktop shortcuts and Windows app registrations. Chrome, Edge, and LibreOffice can appear by usage when their Start shortcuts are missing. Apps with the same ID are grouped, while web apps that share an executable keep separate entries.
+- **Open and close.** Click the pinned iStart icon to open or restore the menu. Click it again or press Esc to dismiss it. Enable Start integration in Settings to use the Windows key and Start button. If integration pauses, click **+** in the footer to retry. See [recovery options](docs/RESIDENT_VALIDATION.md).
+- **Find an app.** Start typing its name or executable path. Search covers the full local app list before applying the 30-result limit. Hover over an item to compare Windows switches and iStart launches. See [activity sources](docs/ACTIVITY_VIEWS.md).
+- **Capture the screen.** Hover over the scissors to check the active shortcut. If the default is busy, iStart can use a [backup shortcut](docs/SCREENSHOT_VALIDATION.md).
 
 ## Features
 
@@ -97,7 +97,7 @@ The target is Windows 10/11 x64. This remains a preview, with incomplete cross-v
 | System | Verified scope |
 | --- | --- |
 | Windows 11 25H2 x64, 26200.9457 | Historical Start-button, standalone Win-key, Win+R, and basic recovery checks; discovery used UI Automation |
-| Windows 11 26300 (preview.32) | Opt-in after valid button detection. Physical Win key and Start-button clicks passed on one PC |
+| Windows 11 26300 | Win and the Start button worked on one PC with preview.32. In the preview.35 trial, typing worked after Win or the pinned iStart icon. The Start button occasionally opened the menu without foreground focus. See [test details](docs/FOREGROUND_VALIDATION.md). |
 | Windows 10 19041–19045; Windows 11 22000, 22621, 22631, 26100 | Opt-in compatibility trials; hooks are installed only after a valid Start button is found; hardware acceptance is pending |
 | Other builds, failed detection, or abnormal recovery | Keep native Start; do not guess button coordinates |
 
@@ -134,7 +134,8 @@ dotnet run --project src/IStart.App/IStart.App.csproj
 ./scripts/Publish-Preview.ps1
 ./scripts/Build-Installer.ps1 -Compiler 'C:\path\ISCC.exe' -SkipPublish
 ./scripts/Build-Installer.ps1 -Compiler 'C:\path\ISCC.exe' -SkipPublish -TestInstall
-./scripts/Test-Installer.ps1 -Package "$PWD\artifacts\setup\iStart-QA-Setup-0.2.0-preview.31.exe" -Output "$PWD\artifacts\install-test"
+$version = ([xml](Get-Content ./src/IStart.App/IStart.App.csproj -Raw)).Project.PropertyGroup.Version
+./scripts/Test-Installer.ps1 -Package "$PWD\artifacts\setup\iStart-QA-Setup-$version.exe" -Output "$PWD\artifacts\install-test"
 ```
 
 Installers and SHA256 files are written to `artifacts/setup/`. The QA installer uses a separate identity. Its output directory must be inside `artifacts/` and must not already exist.

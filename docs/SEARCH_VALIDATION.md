@@ -1,6 +1,12 @@
 [English](SEARCH_VALIDATION.md) | [简体中文](zh-CN/SEARCH_VALIDATION.md)
 
-# Search fix validation: preview.7
+# Search and input validation
+
+## Direct typing and app lookup in preview.35
+
+Open iStart with Win or the pinned iStart icon. Type a name, executable path or registered app ID. Search includes apps outside the most-used 30 and returns up to 30 matches. See [activity sources](ACTIVITY_VIEWS.md) and [focus checks](FOREGROUND_VALIDATION.md).
+
+## Search fixes in preview.7
 
 Date: 2026-10-13. The capture showed an unchanged recommendation area after entering `codex`. Previously, `TextChanged` filtered favorites only; the first 12 recommendations were outside search. Discovery also found only traditional EXE shortcuts and missed Store apps.
 

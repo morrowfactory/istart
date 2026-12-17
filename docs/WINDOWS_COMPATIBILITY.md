@@ -23,7 +23,7 @@ The version-policy baseline below originated in preview.18 on 2026-10-15. Public
 | Windows 10 19041–19045 | Explicit opt-in; integrate after successful button detection | Version-policy and native Start-structure fixtures passed; no real Windows 10 application run accepted. |
 | Windows 11 22000 / 22621 / 22631 / 26100 | Same opt-in policy | Version branches passed; no real run on these builds accepted. |
 | Previously checked Windows 11 26200 | Same opt-in policy | One UI Automation button discovered in the historical run; input/recovery checks passed. |
-| Current Windows 11 26300 (preview.29) | Same opt-in and valid-button requirements; preview.28 retains native behavior | One UI Automation button discovered read-only; live input/recovery acceptance pending. |
+| Windows 11 26300 | Opt in after Start button detection | The preview.35 trial accepted typing after Win and the pinned iStart icon. One Start button click failed to gain foreground focus. The next two succeeded. See [focus checks](FOREGROUND_VALIDATION.md). |
 | Older/unknown builds, including tested Server build 20348 | Retain native Start | Rejection-policy tests passed. |
 
 The runtime's official support and this app's trial-integration policy are separate questions. This table is not a complete compatibility claim.
@@ -38,6 +38,6 @@ The runtime's official support and this app's trial-integration policy are separ
 
 ## Remaining work
 
-A Windows 10 22H2 evaluation VM was created and reached its desktop. An isolated acceptance script and preparation workflow were arranged; see the [Windows test lab](WINDOWS_TEST_LAB.md) for the dated preparation snapshot. No Windows 10 application acceptance result had been produced. Version simulation, window fixtures, and VM setup do not establish compatibility. Real Windows 10 19041–19045, other Windows 11 builds, multiple displays/scaling, auto-hide, Explorer restart, and lock/sleep recovery still need testing. Detection failure retains native behavior; tray and exit recovery remain available.
+The Windows 10 22H2 evaluation VM reached the desktop. Application tests remain pending. See the [test lab](WINDOWS_TEST_LAB.md). Other builds, multiple displays, scaling, auto-hide, Explorer restarts and lock or sleep recovery still need testing. Failed detection leaves Windows Start available. Reopen iStart from its taskbar icon or shortcut to turn off integration in Settings or exit the app.
 
 The current Windows 11 26200 run passed the 1,300 ms UI-blocking probe, standalone Windows key, Start button, Win+R, temporary native menu, explicit disable, and abnormal test-child recovery. The previous preview.20 was restored afterward. Explorer restart, lock, sleep, and real Windows 10 execution were not performed.
