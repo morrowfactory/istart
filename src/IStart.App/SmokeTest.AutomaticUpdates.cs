@@ -35,7 +35,7 @@ internal static partial class SmokeTest
         foreach (var theme in new[] { "Windows", "Google" })
         {
             panel.Children.OfType<ComboBox>().Single(c => c.Name == "LanguageChoice").SelectedValue = language;
-            panel.Children.OfType<ComboBox>().Single(c => c.Name == "ThemeChoice").SelectedIndex = theme == "Windows" ? 0 : 1;
+            panel.Children.OfType<ListBox>().Single(c => c.Name == "ThemeChoice").SelectedIndex = theme == "Windows" ? 0 : 1;
             window.Dispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
             var upgrade = new UpdateWindow(settings, window.Updates);
             var content = (StackPanel)((ScrollViewer)upgrade.Content).Content;

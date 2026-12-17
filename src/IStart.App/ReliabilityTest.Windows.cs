@@ -32,6 +32,7 @@ internal static partial class ReliabilityTest
         try { Check(desktop != DesktopName(input), "refusing the interactive input desktop"); }
         finally { if (input != 0) CloseDesktop(input); }
         Directory.CreateDirectory(output);
+        VerifyShortcutConflict();
         var store = new LibraryStore(Path.Combine(output, "fixture", "library.json"));
         store.Change(s => { s.CustomMenuEnabled = false; s.ScreenshotShortcut = "关闭"; s.AutomaticUpdates = false; });
         var window = new MainWindow(store, false);
@@ -94,7 +95,12 @@ internal static partial class ReliabilityTest
             background.ShowInBackground();
             Check(!background.IsVisible && !background.Topmost && !background.ShowActivated,
                 "background startup must remain hidden without requesting foreground activation");
-            File.AppendAllText(Path.Combine(output, "window-result.txt"), "PASS: background startup remains hidden without topmost or activation.\n");
+            background.ToggleLauncher();
+            await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+            Check(background.ShowActivated && System.Windows.Input.FocusManager.GetFocusedElement(background) == background.FindName("SearchBox"),
+                "an explicit open after background startup must request search focus");
+            background.ToggleLauncher();
+            File.AppendAllText(Path.Combine(output, "window-result.txt"), "通过：后台启动保持隐藏，唤醒时请求激活并指定搜索框。独立桌面验证截屏快捷键冲突、备用键、回切、关闭及消息分发。\n");
         }
         finally { background.Close(); }
         await VerifyTaskbarRestore(output);
@@ -102,6 +108,45 @@ internal static partial class ReliabilityTest
         await VerifyCachedOpening(output);
         await VerifyScheduledActivity(output);
         SmokeTest.Run(Path.Combine(output, "core"));
+    }
+
+    private static void VerifyShortcutConflict()
+    {
+        // RegisterHotKey also sees shortcuts from the input desktop. Simulate ownership here.
+        var occupied = new HashSet<uint> { 5 };
+        var bindings = new Dictionary<int, uint>();
+        int Register(nint window, int id, uint modifiers, uint key)
+        {
+            Check((modifiers & 0x4000) != 0 && key == 65, "仅自动使用防重复的 A 键组合");
+            var mods = modifiers & 0xF;
+            if (occupied.Contains(mods)) return 1409;
+            bindings.Add(id, mods);
+            return 0;
+        }
+        using var receiver = new HwndSource(new HwndSourceParameters("shortcut-test") { WindowStyle = 0 });
+        var captures = 0;
+        using var hotkey = new ScreenshotHotkey(receiver, () => captures++, Register, (_, id) => bindings.Remove(id));
+        hotkey.Set("Alt+Shift+A");
+        Check(hotkey.Active == "Ctrl+Alt+A" && hotkey.Status.Contains("Ctrl+Alt+A"), "主快捷键被占用，自动切换到备用键");
+        var previous = bindings.Keys.Single();
+        SendMessage(receiver.Handle, 0x0312, (nuint)previous, (65 << 16) | 3);
+        Check(captures == 1, "备用键消息只触发一次回调");
+        hotkey.Set("Alt+Shift+A");
+        Check(bindings.Keys.Single() == previous && hotkey.Active == "Ctrl+Alt+A", "重试冲突不影响现有备用键");
+        occupied.Clear();
+        hotkey.Set("Alt+Shift+A");
+        Check(hotkey.Active == "Alt+Shift+A", "释放冲突后恢复首选快捷键");
+        var current = bindings.Keys.Single();
+        SendMessage(receiver.Handle, 0x0312, (nuint)previous, (65 << 16) | 3);
+        hotkey.Set("关闭");
+        SendMessage(receiver.Handle, 0x0312, (nuint)current, (65 << 16) | 5);
+        Check(captures == 1 && hotkey.Active == null && bindings.Count == 0, "关闭释放注册并忽略过期消息");
+        occupied.UnionWith([3, 5, 7]);
+        hotkey.Set("Alt+Shift+A");
+        Check(hotkey.Active == null && bindings.Count == 0, "全部冲突时不抢占快捷键");
+        occupied.Remove(7);
+        hotkey.Set("Alt+Shift+A");
+        Check(hotkey.Active == "Ctrl+Alt+Shift+A", "首选和首个备用冲突时采用第二备用键");
     }
 
     private sealed class StartPresentationWindow(LibraryStore store) : MainWindow(store, false)
@@ -145,14 +190,45 @@ internal static partial class ReliabilityTest
             window.ShowMenu(null);
             window.WindowState = WindowState.Minimized;
             window.Hide();
-            SendMessage(new WindowInteropHelper(window).Handle, 0x0112, 0xF120, 0);
+            var handle = new WindowInteropHelper(window).Handle;
+            SendMessage(handle, 0x0112, 0xF120, 0);
             await Dispatcher.Yield(DispatcherPriority.ContextIdle);
-            Check(window.IsVisible && window.WindowState == WindowState.Normal && window.Topmost,
+            Check(window.IsVisible && window.WindowState == WindowState.Normal && window.Topmost && !WinInput.IsIconic(handle),
                 "one taskbar restore command must show the cached menu without a second command");
-            SendMessage(new WindowInteropHelper(window).Handle, 0x0112, 0xF120, 0);
+            SendMessage(handle, 0x0112, 0xF120, 0);
             window.Hide();
             await Dispatcher.Yield(DispatcherPriority.ContextIdle);
             Check(!window.IsVisible, "a stale restore request must not reopen a subsequently hidden menu");
+            foreach (var entry in new[] { "launcher", "win-key", "start-button" })
+            {
+                window.ShowMenu(null);
+                WinInput.ShowWindow(handle, 6); // SW_MINIMIZE
+                window.Hide();
+                Check(WinInput.IsIconic(handle), "the hidden test window must be minimized");
+                if (entry == "launcher") window.ToggleLauncher();
+                else window.ToggleMenu(entry == "win-key" ? null : new WinInput.Point { X = 1, Y = 1 });
+                await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+                Check(WinInput.IsWindowVisible(handle) && !WinInput.IsIconic(handle)
+                    && WinInput.GetWindowRect(handle, out var rect) && rect.Bottom - rect.Top >= window.MinHeight,
+                    $"{entry} must restore the native window when WPF still reports Normal");
+                if (entry == "launcher") window.ToggleLauncher();
+                else window.ToggleMenu(entry == "win-key" ? null : new WinInput.Point { X = 1, Y = 1 });
+                Check(!window.IsVisible && !window.Topmost, $"{entry} second press must dismiss the menu");
+            }
+            var click = new WinInput.Point { X = 168, Y = 1058 };
+            Check(MainWindow.SameTaskbarClick(100, click, 450, click)
+                && !MainWindow.SameTaskbarClick(100, click, 1000, click)
+                && !MainWindow.SameTaskbarClick(100, click, 450, new() { X = 212, Y = 1058 }),
+                "a delayed launcher handoff only completes the same taskbar dismissal");
+            File.AppendAllText(Path.Combine(output, "window-result.txt"), "通过：先最小化再隐藏，三个入口都能恢复原生窗口，再次点击收起。对同一次点击产生的延迟唤醒去重。\n");
+            store.Change(s => s.CustomMenuEnabled = true);
+            var marker = Path.Combine(store.DirectoryPath, "session.active");
+            File.WriteAllText(marker, "active");
+            await window.InitializeStartMenu(false);
+            Check(!File.Exists(marker) && new LibraryStore(Path.Combine(store.DirectoryPath, "library.json")).Library.CustomMenuEnabled
+                && ((Button)window.FindName("EnableMenuButton")).Visibility == Visibility.Visible,
+                "temporary recovery must preserve the preference while exposing the manual retry");
+            File.AppendAllText(Path.Combine(output, "window-result.txt"), "通过：上次异常退出时保留原生入口，清理标记并保留接管偏好。\n");
             File.AppendAllText(Path.Combine(output, "window-result.txt"), "通过：单次任务栏恢复命令显示缓存菜单；随后收起会取消过期恢复。仅向隔离桌面的本进程窗口发送系统命令，未发送键鼠输入。\n");
         }
         finally { window.Close(); }

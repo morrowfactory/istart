@@ -2,6 +2,12 @@
 
 # Foreground and background presentation: 0.2.0-preview.6
 
+## Local trial on December 17, 2026
+
+On Windows 11 build 26300, the user confirmed direct typing after opening the menu with Win and the pinned iStart icon. One Start button opening lacked foreground focus at the final check. Two later openings had both foreground and search focus. A background launcher also produced a selected search box without foreground activation. Windows 10 hardware remains untested.
+
+Windows returned error 1409 for Alt+Shift+A. The app registered Ctrl+Alt+A and the user confirmed that it opened the capture editor and Esc dismissed it. Separate desktop checks simulate registration conflicts and dispatch local window messages to test fallback, preferred-key recovery, disabling, and stale messages without capturing the screen.
+
 ## iStart taskbar application icon — preview.29
 
 This is distinct from the system Start button and the notification-area tray icon. Windows manages the taskbar application's single click; the old second-instance path initialized WPF/resources before sending its show signal, and native restores did not explicitly use ShowMenu. The preview.29 entry point now signals a resident instance before WPF initialization and routes SC_RESTORE through the cached display path. First startup still loads the application once; tray/list bindings are unchanged.

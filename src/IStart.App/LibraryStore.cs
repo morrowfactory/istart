@@ -3,7 +3,10 @@ using System.Text.Json;
 
 namespace IStart;
 
-public sealed record MenuEntry(Guid Id, string Target, string Title, Guid CategoryId);
+public sealed record MenuEntry(Guid Id, string Target, string Title, Guid CategoryId)
+{
+    [System.Text.Json.Serialization.JsonIgnore] public string? Activity { get; init; }
+}
 public sealed record MenuCategory(Guid Id, string Name);
 public sealed record LaunchRecord(string Target, string Title, DateTimeOffset OpenedAt, int Count);
 public sealed class MenuLibrary

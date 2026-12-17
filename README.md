@@ -4,17 +4,17 @@
 
 A compact, personal Windows Start menu for frequently used apps, recent files, folders, and websites. Keep everyday shortcuts together and your desktop clear.
 
-**Version: 0.2.0-preview.34**
+**0.2.0-preview.35**
 
-This version displays the last complete activity refresh time at the bottom of the menu. The time survives restarts; partial or failed updates keep it unchanged. Older caches show "Not recorded" until a successful refresh. Apps, files, folders, and websites still refresh at 12:30 and 18:00 local time. The installer includes the offline runtime and both interface languages. See [Package size](docs/PACKAGE_SIZE.md).
+This release improves keyboard focus, taskbar toggling, and app activity matching. It adds screenshot shortcut fallback, two visual theme previews, and a simpler My Computer layout. The installer includes the offline runtime and both interface languages. See [Package size](docs/PACKAGE_SIZE.md).
 
 The interface follows the Windows display language by default. You can select Simplified Chinese or English in Settings and apply the change immediately. Chinese display languages use Simplified Chinese; English and other currently unsupported languages use English. The menu, Settings, screenshot editor, and updater are localized. App names, filenames, URLs, and release notes retain their original text. See [Interface localization](docs/LOCALIZATION.md).
 
-[Download the Windows x64 installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.34/iStart-Setup-0.2.0-preview.34.exe) · [Release and checksums](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.34) · [All releases](https://github.com/morrowfactory/istart/releases)
+[Download the Windows x64 installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.35/iStart-Setup-0.2.0-preview.35.exe) · [Release and checksums](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.35) · [All releases](https://github.com/morrowfactory/istart/releases)
 
 **Compatibility since preview.29:** Windows build 26300 supports an opt-in integration trial. Integration requires a valid Start button before installing input hooks. Detection prefers native Start child windows and falls back to UI Automation. See [Windows compatibility](docs/WINDOWS_COMPATIBILITY.md).
 
-**Taskbar fix in preview.29:** the iStart application icon on the Windows taskbar uses a single click. A new entry point hands requests to a resident instance before loading WPF or app resources, and native restore commands use the cached-menu display path. Rapid requests are coalesced; stale restore requests cannot reopen a subsequently hidden menu. First startup still initializes the application once. Real taskbar/focus acceptance remains pending.
+Click the pinned iStart icon once to open the menu and again to dismiss it. Opening also restores a minimized window. If an unexpected exit pauses integration, use **+** at the bottom of the menu to retry. A normal restart retries a previously enabled preference. Uncheck the option in Settings to keep Windows Start.
 
 **Fixed in preview.25:** discover used apps without Start-menu shortcuts, include FreeCAD's saved recent documents, prevent stale paths from consuming valid discovery slots, isolate history-source errors, search folders before limiting results, and refresh activity when returning to My Apps. See [Activity views](docs/ACTIVITY_VIEWS.md). Existing [themes](docs/THEME_VALIDATION.md), [updates](docs/UPDATES.md), and [integration recovery](docs/RESIDENT_VALIDATION.md) remain available.
 
@@ -26,13 +26,13 @@ The interface follows the Windows display language by default. You can select Si
 
 | View | Contents | Ordering and limits |
 | --- | --- | --- |
-| My Apps | Apps with local activity, found through Windows registration, Start and desktop shortcuts, or executable paths, plus apps you add | Most used first, at most 30 apps including search results |
+| My Apps | Apps with local activity and apps you add. Hover to see Windows switches and iStart launches. | Top 30 by usage. Search matches names, executable paths and application IDs before limiting results to 30. |
 | Recently Opened | Valid files recorded by iStart, Windows, WPS, LibreOffice, FreeCAD, and other supported sources | Most recent first, deduplicated, at most 100 files; folders and programs are excluded |
 | Frequent Folders | Added folders and folders found in local activity | Frequent first by default; switch to recent folders on the same page; suggestions fill available space |
 | My Websites | Bounded Chrome and Edge history, combined by domain | Frequent first by default; switch to recent websites on the same page; at most 30 sites |
 | My Computer | Disk partitions, available space, Recycle Bin, Network, and seven expandable Control Panel categories, excluding Ease of Access | Open the corresponding Windows page; search within this view |
 
-- Switch between Windows 11 Fluent and Google styles in Settings. The choice is applied immediately and saved.
+- Choose a layout by its preview in Settings → Appearance. Windows 11 Fluent puts navigation across the top with six apps per row. Google uses a side rail, rounded search bar, and five apps per row. Switching keeps the current view and search text and saves the choice.
 - A consistent iStart icon is used for the desktop shortcut, taskbar, window, installer, and menu.
 - Drag apps and folders into the menu; switch between icons and a list, search, and hide items.
 - Windows Start menu recovery, account actions, and power options remain available.
@@ -51,13 +51,13 @@ Preview.32 shows the cached view before requesting focus and rechecks taskbar bo
 
 Since preview.21, input hooks run on a dedicated message thread to reduce failures caused by a busy UI. On Windows 10, native Start-button clicks revalidate the button bounds and HWND. Taskbar recreation and display or system-setting changes invalidate cached locations. A native-window fallback handles automation timeouts, and startup uses bounded retries. If the UI is unresponsive for about two seconds, subsequent native input is allowed through. These changes target known Windows 10/11 builds; they do not establish Windows 10 hardware acceptance.
 
-Opening iStart from its icon also uses a temporary topmost window and bounded focus retries, even in native-menu mode. Switching to another window hides it. Reopening the shortcut hands foreground permission to the existing instance. Use Enable integration at the bottom of the menu to opt in; otherwise, the system Start button continues to open Windows Start.
+Opening iStart requests keyboard focus for Search. Clicking another control stops focus retries. Windows may deny foreground activation when a background process opens the menu. Switching to another window hides it. Reopening the shortcut hands foreground permission to the existing instance. Use Enable integration at the bottom of the menu to opt in; otherwise, the system Start button continues to open Windows Start.
 
 **Placement in preview.27:** the first launch, app icon/repeated launch, and integrated Start entry points open at the bottom left of the selected monitor's working area, with up to eight physical pixels of spacing. Placement also applies in native-menu mode and does not follow a centered Start button or a previously dragged window position. Start clicks select their monitor; other opens capture the foreground monitor before activating iStart. Background startup remains hidden.
 
 ### Screenshots
 
-The default global shortcut is **Alt+Shift+A**, including while iStart runs in the background. Settings also offers Ctrl+Alt+A, Ctrl+Shift+S, or Off. Shortcut conflicts are reported instead of taking another app's shortcut.
+The preferred capture shortcut is **Alt+Shift+A**. If another app owns it, iStart keeps its working shortcut or tries **Ctrl+Alt+A** and then **Ctrl+Alt+Shift+A**. Hover over the scissors or open Settings to see the active shortcut. Open Settings again after freeing the preferred shortcut to retry it. Ctrl+Shift+S is available by explicit selection. Off disables global capture shortcuts.
 
 The menu's screenshot button hides iStart before capture. Drag a region, move it, or resize its edges and corners. Add colored arrows, ellipses, rectangles, freehand strokes, text, and rectangular mosaic blocks. The compact toolbar follows the selection. Complete copies the image; PNG saving is also available.
 
@@ -86,7 +86,7 @@ The installer is currently unsigned. Upgrades retain items, history, and valid s
 - Windows Start menu at the bottom temporarily opens the system menu.
 - Uncheck Use custom Start menu in Settings to disable integration and restore native mode as the default.
 - The window's × button hides iStart in the background without a notification-area icon. Reopen it from its shortcut/taskbar icon or integrated Start entry points. Exit in the menu ends the process and releases integration.
-- After an abnormal exit, an ordinary launch restores native mode. An explicit `--enable-menu` request can re-enable integration, including in an existing background instance. Normal session ending releases integration and clears its marker while retaining the preference. Uninstallation keeps personal configuration by default.
+- After an abnormal exit, the next launch uses Windows Start for safety. An explicit `--enable-menu` request can resume integration in an existing background instance. Normal session ending releases integration and clears its marker while retaining the preference. Uninstallation keeps personal configuration by default.
 
 Account and power actions follow system capabilities and policies. Sign-out and shutdown require confirmation. Windows continues to manage authentication, Windows Hello, and the secure desktop.
 

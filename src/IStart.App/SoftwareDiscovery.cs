@@ -14,7 +14,7 @@ internal sealed record SoftwareCandidate(string Title, string Shortcut, string? 
 internal static class SoftwareDiscovery
 {
     public static List<SoftwareCandidate> Read(CancellationToken token, IEnumerable<string>? roots = null,
-        IReadOnlyDictionary<string, int>? usage = null)
+        IReadOnlyDictionary<string, int>? usage = null, IEnumerable<SoftwareCandidate>? previous = null)
     {
         var useSystemSources = roots is null;
         var found = new Dictionary<string, SoftwareCandidate>(StringComparer.OrdinalIgnoreCase);
@@ -24,10 +24,10 @@ internal static class SoftwareDiscovery
         {
             ReadShortcuts(found, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), false, token);
             ReadShortcuts(found, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), false, token);
-            ReadPackagedApps(found, token);
+            ReadShellApps(found, usage, token);
             ReadRegisteredExecutables(found, token);
         }
-        if (usage is not null) ReadUsedExecutables(found, usage, token);
+        if (usage is not null) ReadUsedExecutables(found, usage, previous, token);
         return found.Values.OrderBy(c => c.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
     private static void ReadShortcuts(Dictionary<string, SoftwareCandidate> found, string root, bool recursive, CancellationToken token)
@@ -182,10 +182,12 @@ internal static class SoftwareDiscovery
             : !string.IsNullOrWhiteSpace(version.ProductName) ? version.ProductName.Trim() : Path.GetFileNameWithoutExtension(path);
     }
     private static void ReadUsedExecutables(Dictionary<string, SoftwareCandidate> found,
-        IReadOnlyDictionary<string, int> usage, CancellationToken token)
+        IReadOnlyDictionary<string, int> usage, IEnumerable<SoftwareCandidate>? previous, CancellationToken token)
     {
         // Portable apps may have activity evidence without any Start-menu shortcut.
         var known = found.Values.Select(c => c.Executable).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var titles = (previous ?? []).Where(c => c.Shortcut.Equals(c.Executable, StringComparison.OrdinalIgnoreCase))
+            .ToLookup(c => c.Shortcut, c => c.Title, StringComparer.OrdinalIgnoreCase);
         var added = 0;
         foreach (var item in usage.Where(p => p.Value > 0).OrderByDescending(p => p.Value).Take(2048))
         {
@@ -197,7 +199,9 @@ internal static class SoftwareDiscovery
             {
                 path = Path.GetFullPath(path);
                 if (known.Contains(path) || IsMaintenanceExecutable(path) || !IsLocalExecutable(path)) continue;
-                if (found.TryAdd(path, new(ExecutableTitle(path), path, path)) && ++added == 128) break;
+                // Recheck existence every time, but avoid opening large binaries just to recover a display name.
+                var title = titles[path].FirstOrDefault() ?? ExecutableTitle(path);
+                if (found.TryAdd(path, new(title, path, path)) && ++added == 128) break;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
                 or System.Security.SecurityException) { }
@@ -222,7 +226,8 @@ internal static class SoftwareDiscovery
             if (shell is not null) Marshal.FinalReleaseComObject(shell);
         }
     }
-    private static void ReadPackagedApps(Dictionary<string, SoftwareCandidate> found, CancellationToken token)
+    private static void ReadShellApps(Dictionary<string, SoftwareCandidate> found,
+        IReadOnlyDictionary<string, int>? usage, CancellationToken token)
     {
         object? shell = null, folder = null, items = null;
         try
@@ -240,8 +245,10 @@ internal static class SoftwareDiscovery
                 {
                     string id = ((dynamic)item).Path;
                     string title = ((dynamic)item).Name;
-                    // Packaged application IDs have a package-family/application separator.
-                    if (id.Contains('!') && !string.IsNullOrWhiteSpace(title))
+                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title)) continue;
+                    // Only accept shell objects enumerated by Windows. Never launch arbitrary usage keys.
+                    if (id.Contains('!') || (id is "Microsoft.Windows.Explorer" or "Microsoft.Windows.ControlPanel"
+                        && usage?.GetValueOrDefault(id) > 0))
                         found.TryAdd(id, new(title, "shell:AppsFolder\\" + id));
                 }
                 finally { Marshal.FinalReleaseComObject(item); }

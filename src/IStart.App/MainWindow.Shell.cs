@@ -11,9 +11,10 @@ public partial class MainWindow
     private StartMenuAdapter? adapter;
     private bool exitRequested;
     private bool presentingMenu;
-    private bool searchFocusPending;
+    private bool focusSearchOnOpen;
     private bool activatingMenu;
     private int presentation;
+    private (long Time, WinInput.Point Point)? taskbarDismissal;
     private HwndSource? shellMessages;
     private uint taskbarCreated;
     private string SessionMarker => Path.Combine(store.DirectoryPath, "session.active");
@@ -23,8 +24,6 @@ public partial class MainWindow
         adapter = new StartMenuAdapter(Dispatcher, ToggleMenu);
         adapter.StatusChanged += message => { RuntimeLog.Write("adapter-status " + message); StatusText.Text = message; };
         Loaded += async (_, _) => await InitializeStartMenu(App.EnableMenuRequested);
-        Activated += (_, _) => QueueSearchFocus();
-        ContentRendered += (_, _) => QueueSearchFocus();
         Closing += (_, e) =>
         {
             RuntimeLog.Write($"window-closing explicit={exitRequested} sessionEnding={App.IsSessionEnding}");
@@ -44,6 +43,14 @@ public partial class MainWindow
     private void InitializeWindowMessages()
     {
         taskbarCreated = WinInput.RegisterWindowMessage("TaskbarCreated");
+        Activated += (_, _) =>
+        {
+            var request = presentation;
+            if (focusSearchOnOpen)
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => FocusSearch(request));
+        };
+        PreviewMouseDown += (_, _) => focusSearchOnOpen = false;
+        PreviewKeyDown += (_, _) => focusSearchOnOpen = false;
         SourceInitialized += (_, _) =>
         {
             shellMessages = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
@@ -56,8 +63,8 @@ public partial class MainWindow
         // 明确的用户启用请求优先于异常退出恢复；普通启动仍安全退回原生模式。
         if (File.Exists(SessionMarker) && !enableRequested)
         {
-            SetNativeMode();
-            StatusText.Text = L.T("上次未正常退出，此次已恢复原生模式；可在设置中重新启用。");
+            SetNativeMode("unclean-exit");
+            StatusText.Text = L.T("上次未正常退出，本次暂停接管。点底部 + 恢复，或下次启动时重试。");
         }
         else if (store.Library.CustomMenuEnabled || enableRequested) await SetCustomMode();
     }
@@ -123,22 +130,27 @@ public partial class MainWindow
         {
             RuntimeLog.Write($"adapter-enable-failed {ex.GetType().Name} 0x{ex.HResult:X8}");
             if (exitRequested || App.IsSessionEnding) return false;
-            SetNativeMode();
+            SetNativeMode("enable-failed");
             StatusText.Text = ex is NotSupportedException ? ex.Message : L.T("入口启用失败，已恢复 Windows 原生菜单。");
             return false;
         }
     }
-    private void SetNativeMode()
+    private void SetNativeMode(string reason)
     {
-        RuntimeLog.Write("native-mode");
+        RuntimeLog.Write($"native-mode reason={reason}");
         adapter?.Disable();
-        ModeStatus.Text = L.T("原生菜单模式");
+        ClearSessionMarker();
         IntegrationDot.Visibility = Visibility.Collapsed;
         EnableMenuButton.Visibility = Visibility.Visible;
+        ModeStatus.Text = L.T("原生菜单模式");
+        if (reason != "user")
+        {
+            if (store.Library.CustomMenuEnabled) ModeStatus.Text = L.T("接管已暂停");
+            return;
+        }
         try
         {
             store.Change(s => s.CustomMenuEnabled = false);
-            if (File.Exists(SessionMarker)) File.Delete(SessionMarker);
             StatusText.Text = L.T("已切回 Windows 原生菜单，收藏仍然保留。");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -150,10 +162,26 @@ public partial class MainWindow
         try { await SetCustomMode(); }
         finally { EnableMenuButton.IsEnabled = true; }
     }
-    internal void ToggleMenu(WinInput.Point? point)
+    internal void ToggleLauncher()
     {
-        if (capturing) return;
-        var source = point.HasValue ? "start-button" : "win-key";
+        // Explorer may deactivate the menu on mouse-down, before the pinned link signals us.
+        var last = taskbarDismissal;
+        taskbarDismissal = null;
+        if (last is { } closed && WinInput.GetCursorPos(out var cursor)
+            && SameTaskbarClick(closed.Time, closed.Point, Environment.TickCount64, cursor))
+        {
+            RuntimeLog.Write("menu-dismissed source=launcher-handoff");
+            return;
+        }
+        ToggleMenu(null, "launcher");
+    }
+    internal static bool SameTaskbarClick(long hiddenAt, WinInput.Point down, long now, WinInput.Point cursor)
+        => now - hiddenAt is >= 0 and <= 800 && Math.Abs(cursor.X - down.X) <= 8 && Math.Abs(cursor.Y - down.Y) <= 8;
+
+    internal void ToggleMenu(WinInput.Point? point) => ToggleMenu(point, point.HasValue ? "start-button" : "win-key");
+    private void ToggleMenu(WinInput.Point? point, string source)
+    {
+        if (capturing || OwnedWindows.Count > 0) return;
         var handle = new WindowInteropHelper(this).Handle;
         if (IsVisible && WinInput.IsWindowVisible(handle) && !WinInput.IsIconic(handle))
         {
@@ -171,7 +199,11 @@ public partial class MainWindow
         {
             if (request != presentation || !IsVisible || OwnedWindows.Count > 0 || IsMouseCaptureWithin) return;
             var foreground = WinInput.GetForegroundWindow();
-            if (foreground == 0 || foreground == new WindowInteropHelper(this).Handle) return;
+            var handle = new WindowInteropHelper(this).Handle;
+            if (foreground == 0 || foreground == handle) return;
+            if (!WinInput.IsIconic(handle) && WinInput.GetCursorPos(out var cursor)
+                && StartMenuAdapter.IsTaskbar(WinInput.GetAncestor(WinInput.WindowFromPoint(cursor), 2)))
+                taskbarDismissal = (Environment.TickCount64, cursor);
             RuntimeLog.Write("menu-dismissed source=deactivated");
             Hide();
         });
@@ -197,6 +229,7 @@ public partial class MainWindow
     internal void ShowMenu(WinInput.Point? point, string source = "launcher")
     {
         if (capturing || exitRequested || menuClosed || App.IsSessionEnding) return;
+        taskbarDismissal = null;
         PauseMenuRefresh();
         // Select the monitor before Show/Activate changes the foreground window.
         var screen = point is WinInput.Point click
@@ -208,14 +241,22 @@ public partial class MainWindow
         presentingMenu = true;
         try
         {
+            focusSearchOnOpen = true;
+            ShowActivated = !WinInput.MenuModifiersHeld;
+            if (!IsVisible) System.Windows.Input.FocusManager.SetFocusedElement(this, SearchBox);
             WindowState = WindowState.Normal;
-            ShowActivated = false;
             // 菜单显示期间使用浮层，收起时解除；不修改系统前台锁定策略。
             Topmost = true;
             var windowHandle = new WindowInteropHelper(this).EnsureHandle();
             PlaceMenu(screen, windowHandle);
             var placementMs = started.ElapsedMilliseconds;
             Show();
+            // A hidden WPF window can report Normal while its HWND is still minimized.
+            if (WinInput.IsIconic(windowHandle))
+            {
+                WinInput.ShowWindow(windowHandle, 9); // SW_RESTORE
+                RuntimeLog.Write($"menu-native-restore source={source} minimized={WinInput.IsIconic(windowHandle)}");
+            }
             // Moving across displays can change the window DPI during the first placement.
             PlaceMenu(screen, windowHandle);
             var foreground = WinInput.GetForegroundWindow() == windowHandle;
@@ -229,48 +270,48 @@ public partial class MainWindow
     {
         try
         {
-            // Let WPF paint the retained menu before a cross-process foreground request.
-            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Input);
             for (var attempt = 0; attempt < 5; attempt++)
             {
                 if (attempt > 0) await Task.Delay(60);
                 if (request != presentation || !IsVisible || exitRequested || OwnedWindows.Count > 0 || capturing) return;
+                if (!focusSearchOnOpen) break;
                 // Give the shell's activation transition time to settle. Once Windows
                 // activates the menu, avoid taking focus back from the user's next app.
                 var foreground = WinInput.GetForegroundWindow() == handle;
                 if (!foreground && !hadForeground) foreground = WinInput.TryForegroundAfterMenuInput(handle);
                 hadForeground |= foreground;
-                if (foreground && !SearchBox.IsKeyboardFocused) QueueSearchFocus();
+                if (foreground) FocusSearch(request);
+                if (!focusSearchOnOpen) break;
             }
-            RuntimeLog.Write($"menu-focus-settled foreground={WinInput.GetForegroundWindow() == handle} search={SearchBox.IsKeyboardFocused}");
+            RuntimeLog.Write($"menu-focus-settled foreground={WinInput.GetForegroundWindow() == handle} search={SearchBox.IsKeyboardFocused} minimized={WinInput.IsIconic(handle)}");
         }
         finally { if (request == presentation) activatingMenu = false; }
     }
-    private void QueueSearchFocus()
+    private void FocusSearch(int request)
     {
-        if (searchFocusPending) return;
-        searchFocusPending = true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+        if (request != presentation || !focusSearchOnOpen || !IsVisible || exitRequested || capturing || OwnedWindows.Count > 0) return;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (WinInput.GetForegroundWindow() != handle || WinInput.IsIconic(handle) || !WinInput.IsWindowEnabled(handle)) return;
+        var focusError = 0;
+        if (WinInput.GetFocus() != handle)
         {
-            searchFocusPending = false;
-            if (!IsVisible || OwnedWindows.Count > 0) return;
-            var handle = new WindowInteropHelper(this).Handle;
-            if (WinInput.GetForegroundWindow() != handle) return;
-            var focusError = 0;
-            if (WinInput.GetFocus() != handle)
-            {
-                WinInput.SetFocus(handle);
-                focusError = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
-            }
-            System.Windows.Input.FocusManager.SetFocusedElement(this, SearchBox);
-            SearchBox.Focus();
-            System.Windows.Input.Keyboard.Focus(SearchBox);
-            RuntimeLog.Write($"search-focus active={IsActive} keyboard={SearchBox.IsKeyboardFocused} native={WinInput.GetFocus() == handle} enabled={WinInput.IsWindowEnabled(handle)} visible={WinInput.IsWindowVisible(handle)} error={focusError} modifiers={WinInput.ModifiersHeld} win={((WinInput.GetAsyncKeyState(0x5B) | WinInput.GetAsyncKeyState(0x5C)) & 0x8000) != 0}");
-        });
+            WinInput.SetFocus(handle);
+            focusError = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+        }
+        if (!SearchBox.IsKeyboardFocused) System.Windows.Input.Keyboard.Focus(SearchBox);
+        focusSearchOnOpen = !SearchBox.IsKeyboardFocused || WinInput.GetFocus() != handle;
+        RuntimeLog.Write($"search-focus active={IsActive} keyboard={SearchBox.IsKeyboardFocused} native={WinInput.GetFocus() == handle} enabled={WinInput.IsWindowEnabled(handle)} visible={WinInput.IsWindowVisible(handle)} error={focusError} modifiers={WinInput.ModifiersHeld} win={((WinInput.GetAsyncKeyState(0x5B) | WinInput.GetAsyncKeyState(0x5C)) & 0x8000) != 0}");
     }
     private void OpenSettings(object sender, RoutedEventArgs e) => CreateSettings().ShowDialog();
     internal Window CreateSettings()
     {
+        // Retry the preferred shortcut when the user returns after freeing a conflict.
+        if (screenshotHotkey is { } hotkey && hotkey.Active != store.Library.ScreenshotShortcut)
+        {
+            hotkey.Set(store.Library.ScreenshotShortcut);
+            ScreenshotButton.ToolTip = hotkey.Status;
+        }
         var panel = new StackPanel { Margin = new Thickness(22) };
         var window = new Window { Owner = IsLoaded ? this : null, Title = L.T("iStart 设置"), Width = 470, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel, Background = Background, Foreground = Foreground, FontFamily = FontFamily };
         window.SetResourceReference(BackgroundProperty, "Surface");
@@ -283,7 +324,16 @@ public partial class MainWindow
         panel.Children.Add(language);
         panel.Children.Add(new TextBlock { Text = L.T("中文系统显示简体中文；其他系统语言显示英文。可随时手动切换。"), TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 8, 0, 18) });
         panel.Children.Add(new TextBlock { Text = L.T("外观风格"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
-        var theme = new ComboBox { Name = "ThemeChoice", ItemsSource = new[] { new ComboBoxItem { Content = L.T("Windows 风格") }, new ComboBoxItem { Content = L.T("Google 风格") } }, SelectedIndex = store.Library.Theme == "Windows" ? 0 : 1, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(10, 7, 10, 7) };
+        var theme = new ListBox
+        {
+            Name = "ThemeChoice", ItemContainerStyle = (Style)FindResource("ThemeOption"),
+            ItemsPanel = (ItemsPanelTemplate)FindResource("ThemePanel"),
+            BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent,
+            ItemsSource = new[] { new ListBoxItem { Tag = "Windows", Content = L.T("Windows 风格") },
+                new ListBoxItem { Tag = "Google", Content = L.T("Google 风格") } },
+            SelectedIndex = store.Library.Theme == "Windows" ? 0 : 1, Margin = new Thickness(-3, 0, -3, 8)
+        };
+        ScrollViewer.SetHorizontalScrollBarVisibility(theme, ScrollBarVisibility.Disabled);
         System.Windows.Automation.AutomationProperties.SetName(theme, L.T("外观风格"));
         panel.Children.Add(theme);
         panel.Children.Add(new TextBlock { Text = L.T("截屏快捷键"), Margin = new Thickness(0, 10, 0, 6) });
@@ -301,8 +351,9 @@ public partial class MainWindow
         };
         captureShortcut.SelectionChanged += (_, _) =>
         {
-            if (captureShortcut.SelectedValue is not string shortcut) return;
+            if (captureShortcut.SelectedValue is not string shortcut || shortcut == store.Library.ScreenshotShortcut) return;
             Perform(() => store.Change(s => s.ScreenshotShortcut = shortcut), L.T("截屏快捷键已保存。"));
+            captureShortcut.SelectedValue = store.Library.ScreenshotShortcut;
             screenshotHotkey?.Set(store.Library.ScreenshotShortcut);
             shortcutStatus.Text = screenshotHotkey?.Status ?? L.T("验收模式不注册全局快捷键。");
             ScreenshotButton.ToolTip = shortcutStatus.Text;
@@ -310,7 +361,7 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock { Text = L.T("选择后立即应用并记住，不改变开始菜单接入模式。"), TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 0, 0, 18) });
         theme.SelectionChanged += (_, _) =>
         {
-            var selected = theme.SelectedIndex == 0 ? "Windows" : "Google";
+            if (theme.SelectedItem is not ListBoxItem { Tag: string selected }) return;
             if (selected == store.Library.Theme) return;
             Perform(() => SetTheme(selected), L.T("外观已切换并保存。"));
             theme.SelectedIndex = store.Library.Theme == "Windows" ? 0 : 1;
@@ -322,7 +373,9 @@ public partial class MainWindow
             (container ?? panel).Children.Add(box);
             return box;
         }
-        var custom = Option(L.T("使用自定义开始菜单（试用）"), adapter?.Enabled == true);
+        var custom = Option(L.T("使用自定义开始菜单（试用）"), store.Library.CustomMenuEnabled);
+        if (store.Library.CustomMenuEnabled && adapter?.Enabled != true)
+            panel.Children.Add(new TextBlock { Text = L.T("接管已暂停。点菜单底部 + 重试，取消勾选并保存可保持原生模式。"), TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock { Text = ShellCompatibility.Description(Environment.OSVersion.Version), TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 0, 0, 10) });
         var diagnostic = new Button { Content = L.T("导出开始菜单兼容诊断"), Margin = new Thickness(0, 0, 0, 10) };
         diagnostic.Click += async (_, _) =>
@@ -374,7 +427,10 @@ public partial class MainWindow
                 store.Change(s => { s.StartWithWindows = startup.IsChecked == true; s.RecordLaunches = record.IsChecked == true; s.ShowWindowsRecentDocuments = windowsDocuments.IsChecked == true; s.ShowBrowserHistory = browserHistory.IsChecked == true; });
                 if (oldDocuments != store.Library.ShowWindowsRecentDocuments || oldBrowserHistory != store.Library.ShowBrowserHistory)
                     ResetActivityCache(false);
-                if (custom.IsChecked == true) await SetCustomMode(); else SetNativeMode();
+                if (custom.IsChecked != store.Library.CustomMenuEnabled)
+                {
+                    if (custom.IsChecked == true) await SetCustomMode(); else SetNativeMode("user");
+                }
                 RefreshEntries();
                 window.Close();
             }
@@ -435,7 +491,8 @@ public partial class MainWindow
         RefreshCategories();
         RefreshEntries();
         SectionTitle.Text = SearchBox.Text.Trim().Length > 0 ? recentView ? L.T("最近记录搜索结果") : L.T("搜索结果") : ((MenuCategory)CategoryList.SelectedItem).Name;
-        ModeStatus.Text = adapter?.Enabled == true ? L.T("已接入") : L.T("原生菜单模式");
+        ModeStatus.Text = adapter?.Enabled == true ? L.T("已接入")
+            : store.Library.CustomMenuEnabled ? L.T("接管已暂停") : L.T("原生菜单模式");
         ScreenshotButton.ToolTip = screenshotHotkey?.Status ?? L.T("隐藏菜单后拖选范围，支持彩色标注");
         RefreshUpdateIndicators();
         computer = null;
@@ -452,7 +509,7 @@ public partial class MainWindow
     private void ApplyThemeLayout()
     {
         var windows = store.Library.Theme == "Windows";
-        TopNavigationRow.Height = new GridLength(windows ? 44 : 0);
+        TopNavigationRow.Height = new GridLength(windows ? 40 : 0);
         NavigationColumn.Width = new GridLength(windows ? 0 : 160);
         BrandColumn.Width = new GridLength(windows ? 0 : 140);
         Grid.SetRow(CategoryList, windows ? 1 : 2);

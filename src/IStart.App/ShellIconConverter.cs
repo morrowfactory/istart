@@ -85,11 +85,12 @@ public sealed class ShellIconConverter : IValueConverter
             }
             catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException) { return null; }
         }
-        var flags = path == ".exe" || path.StartsWith("\\\\", StringComparison.Ordinal) ? 0x111u : 0x101u;
+        // Request the large Shell icon so the grid never stretches a 16-pixel thumbnail.
+        var flags = path == ".exe" || path.StartsWith("\\\\", StringComparison.Ordinal) ? 0x110u : 0x100u;
         if (SHGetFileInfo(path, 0x80, out var info, (uint)Marshal.SizeOf<FileInfo>(), flags) == 0 || info.Icon == 0) return null;
         try
         {
-            var source = Imaging.CreateBitmapSourceFromHIcon(info.Icon, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(24, 24));
+            var source = Imaging.CreateBitmapSourceFromHIcon(info.Icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             source.Freeze();
             if (Cache.Count < 256) Cache.TryAdd(cacheKey, source);
             return source;

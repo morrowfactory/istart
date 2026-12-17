@@ -39,6 +39,7 @@ internal static class WinInput
     [DllImport("user32.dll", SetLastError = true)] internal static extern nint SetFocus(nint window);
     [DllImport("user32.dll")] internal static extern bool IsWindowEnabled(nint window);
     [DllImport("user32.dll")] internal static extern bool IsIconic(nint window);
+    [DllImport("user32.dll")] internal static extern bool ShowWindow(nint window, int command);
     [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(nint window, out uint process);
     [DllImport("user32.dll")] internal static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] internal static extern bool SetCursorPos(int x, int y);
@@ -56,12 +57,13 @@ internal static class WinInput
     internal static bool TryForegroundAfterMenuInput(nint window)
     {
         if (GetForegroundWindow() == window) return true;
-        if (ModifiersHeld || (GetAsyncKeyState(0x5B) & 0x8000) != 0 || (GetAsyncKeyState(0x5C) & 0x8000) != 0) return false;
+        if (MenuModifiersHeld) return false;
         // Never synthesize modifier keys to force focus into another application.
         SetForegroundWindow(window);
         return GetForegroundWindow() == window;
     }
     internal static bool ModifiersHeld => new[] { 0x10, 0x11, 0x12 }.Any(k => (GetAsyncKeyState(k) & 0x8000) != 0);
+    internal static bool MenuModifiersHeld => ModifiersHeld || ((GetAsyncKeyState(0x5B) | GetAsyncKeyState(0x5C)) & 0x8000) != 0;
     internal static void TestClick(Point point)
     {
         GetCursorPos(out var original);
