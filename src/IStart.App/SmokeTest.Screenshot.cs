@@ -10,7 +10,8 @@ internal static partial class SmokeTest
     private static void VerifyScreenshot(string output)
     {
         Check(ScreenshotHotkey.Binding("Alt+Shift+A") == (5u, 65u), "企业微信截图提示对应 Alt+Shift+A");
-        Check(ScreenshotHotkey.Binding("Ctrl+Alt+A") == (3u, 65u) && ScreenshotHotkey.Binding("Ctrl+Shift+S") == (6u, 83u), "备用快捷键映射");
+        Check(ScreenshotHotkey.Binding("Ctrl+Alt+A") == (3u, 65u) && ScreenshotHotkey.Binding("Ctrl+Shift+S") == (6u, 83u)
+            && ScreenshotHotkey.Binding("Ctrl+Alt+Shift+A") == (7u, 65u), "备用快捷键映射");
         Check(ScreenshotHotkey.Binding("关闭") == (0u, 0u) && ScreenshotHotkey.Binding("未知") == (0u, 0u), "关闭及未知组合不注册");
         var preferences = new LibraryStore(Path.Combine(output, "shortcut-fixture", "library.json"));
         Check(preferences.Library.ScreenshotShortcut == "Alt+Shift+A", "旧配置默认截屏组合");

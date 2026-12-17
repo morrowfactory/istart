@@ -109,6 +109,7 @@ public partial class App : Application
         }
         if (e.Args.Length == 2 && e.Args[0] == "--smoke-test")
         {
+            IsUITest = true;
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             RunSmokeTests(Path.GetFullPath(e.Args[1]));
             return;
@@ -172,7 +173,7 @@ public partial class App : Application
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
             Interlocked.Exchange(ref showQueued, 0);
-            if (!IsSessionEnding && !Dispatcher.HasShutdownStarted) window.ShowMenu(null);
+            if (!IsSessionEnding && !Dispatcher.HasShutdownStarted) window.ToggleLauncher();
         });
     }
     private async void RunWindowReliabilityTest(string output)

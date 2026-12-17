@@ -144,15 +144,19 @@ internal sealed class StartMenuAdapter : IDisposable
             ? L.T("开始按钮检测暂时不可用，正在重试；Win 键接入保留。")
             : L.T("开始按钮检测已恢复，自定义菜单继续可用。"));
     }
+    internal static bool IsTaskbar(nint window)
+    {
+        var name = new System.Text.StringBuilder(128);
+        GetClassName(window, name, name.Capacity);
+        return name.ToString() is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd";
+    }
     internal static StartTarget[] FindTargets() => ReadTargets(false);
     private static StartTarget[] ReadTargets(bool nativeOnly)
     {
         var bars = new List<nint>();
         EnumWindows((window, _) =>
         {
-            var name = new System.Text.StringBuilder(128);
-            GetClassName(window, name, name.Capacity);
-            if (name.ToString() is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") bars.Add(window);
+            if (IsTaskbar(window)) bars.Add(window);
             return true;
         }, 0);
         var result = new List<StartTarget>();

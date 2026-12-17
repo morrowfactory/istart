@@ -79,7 +79,8 @@ public static class ShellIcon
     private static async void Changed(DependencyObject source, DependencyPropertyChangedEventArgs args)
     {
         if (source is not Image image) return;
-        image.Source = Placeholder.Value;
+        image.Source = args.NewValue is string { Length: 3 } drive && drive[1] == ':' && drive[2] == '\\'
+            ? (ImageSource)Application.Current.FindResource("DrivePlaceholder") : Placeholder.Value;
         if (args.NewValue is not string path || path.Length == 0) return;
         var icon = await Reader.Value.Get(path).ConfigureAwait(false);
         // Recycled controls must not receive the result for an earlier item.

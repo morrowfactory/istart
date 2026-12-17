@@ -2,6 +2,12 @@
 
 # Windows / Google theme validation
 
+## Layout previews and the 30-app grid
+
+The theme test renders 30 inert entries in a 724 × 621 DIP content area with no status message. It checks that the last tile fits, the add button stays inside its row, and changing the theme preserves the search. Windows uses six columns and top tabs. Google uses five columns and a side rail. The settings test selects each preview in Chinese and English.
+
+The separate desktop test covers 50 open/close cycles per theme, including restoring minimized windows. It cannot verify physical Win key input or foreground focus on the user's desktop.
+
 ## preview.24: distinct compact layouts
 
 Date: 2026-10-17. Approved [Windows design](https://www.figma.com/design/fChA8PN9ewvBN02v9O1OjA?node-id=49-747) and [Google design](https://www.figma.com/design/fChA8PN9ewvBN02v9O1OjA?node-id=49-1000) were adapted to existing WPF controls. Windows uses top navigation, a flat neutral six-column grid, and a bottom system bar; Google uses a capsule sidebar, rounded white content card, and five columns. Secondary actions use local icons with translated tooltips and accessible names. Navigation/app names and expanded account/power choices retain text. Search, sorting, adding, screenshots, native recovery, and update badges retain their handlers.

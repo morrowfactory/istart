@@ -16,7 +16,7 @@ public partial class MainWindow
     {
         activityRefreshedAt = snapshot.LastRefreshedAt;
         candidates = snapshot.Apps;
-        softwareUsage = new(snapshot.Usage, StringComparer.OrdinalIgnoreCase);
+        softwareUsage = MySoftware.NormalizeUsage(snapshot.Usage);
         windowsRecent = store.Library.ShowWindowsRecentDocuments ? snapshot.Files : [];
         recentFolders = store.Library.ShowWindowsRecentDocuments ? snapshot.Folders : [];
         websiteHistory = store.Library.ShowBrowserHistory ? snapshot.Websites : new([], 0, 0);

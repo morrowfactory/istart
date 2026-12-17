@@ -49,20 +49,22 @@ $manifest = Join-Path $directory 'release-manifest.json'
 } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8
 $notes = Join-Path $env:RUNNER_TEMP "istart-$version-notes.md"
 @"
-Windows 个人开始菜单预览版。本版增加菜单底部的活动刷新时间。
+$($ApprovalNote.Split('。')[0])
+
+Windows 个人开始菜单预览版。本版改进菜单唤醒、搜索聚焦、软件活动匹配和截屏快捷键，更新两种外观。
 
 ## 更新内容与修复
 
-- 菜单底部显示“上次刷新”时间，Windows 和 Google 风格、中英文界面均支持；悬停可查看完整日期和刷新规则。
-- 时间记录所有活动来源成功读取并保存后的实际完成时间，重启后保留；部分更新、读取失败或写入失败时保持上次完整刷新时间。
-- 旧版缓存继续可用，没有刷新时间时显示“尚未记录”，下次成功更新后开始显示；清除活动记录会重置时间。
-- 仍按本机时间每天 12:30 和 18:00 后台更新，打开菜单直接使用缓存，不增加读取或计算。
-- GitHub 检查覆盖成功更新时间、部分/读取/写入失败保留、旧缓存兼容、重启恢复、中英文双主题紧凑布局及安装回归。
+- 单击任务栏 iStart 图标打开，再点一次收起。菜单最小化后可以恢复，打开时自动聚焦搜索框。
+- 截屏首选 Alt+Shift+A。若被占用，保留可用组合或尝试 Ctrl+Alt+A、Ctrl+Alt+Shift+A。悬停剪刀图标或进入设置可查看实际快捷键。
+- 「我的软件」支持按程序路径和已注册的应用标识搜索。悬停可分别查看 Windows 切换计数和 iStart 启动记录。
+- 设置中可预览并切换 Windows 和 Google 风格。「我的电脑」减少边框，保留三列磁盘和可折叠的七个控制面板分类。
+- 异常退出后保留接管偏好和原生菜单恢复入口。活动缓存仍按本机时间每天 12:30 和 18:00 更新。
 - 安装包 $name 用于 Windows x64 当前账户，包含离线运行环境。升级保留个人入口和设置。
 
 ## 范围与已知限制
 
-- Windows 10、其他 Windows 11 版本、多屏、混合 DPI、任务栏自动隐藏和长时间运行仍待验证。
+- Windows 11 内部版本 26300 上已实测搜索和截屏，个别启动场景仍可能未获得前台焦点。Windows 10、多屏及长时间运行仍待进一步验证。
 - 开始接管需要主动启用并成功定位开始按钮。设置可切回原生菜单，退出 iStart 会释放接管。
 - 安装包为未签名的预览版。卸载保留个人配置。
 
@@ -70,7 +72,7 @@ Windows 个人开始菜单预览版。本版增加菜单底部的活动刷新时
 构建与安装验证：$($run.html_url)
 安装包 SHA256：$hash
 发布授权：$ApprovalNote
-main 分支保护当前为 $($branch.protected)；本次使用会话明确授权，没有声称存在 GitHub 审批保护。
+main 分支保护状态为 $($branch.protected)。本次使用会话明确授权。
 
 安装包、校验文件和 release-manifest.json 由 GitHub Actions 发布；请保留个人配置和已验证的上一安装包用于回退。
 "@ | Set-Content -LiteralPath $notes -Encoding utf8

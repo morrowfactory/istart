@@ -97,7 +97,7 @@ public partial class MainWindow
             var usage = new Dictionary<string, int>(softwareUsage, StringComparer.OrdinalIgnoreCase);
             var hidden = store.Library.HiddenSoftware.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var groups = background ? new EntryGroups() : applicationGroups;
-            read = () => MySoftware.Build(pinned, apps, launches, usage, hidden, keyword, groups);
+            return () => MySoftware.Build(pinned, apps, launches, usage, hidden, keyword, groups);
         }
         else if (websiteView)
         {

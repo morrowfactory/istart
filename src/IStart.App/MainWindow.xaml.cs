@@ -101,11 +101,12 @@ public partial class MainWindow : Window
         var revision = activityRevision;
         try
         {
-            if (softwareRead is { IsFaulted: true } or { IsCanceled: true }) softwareRead = null;
+            if (softwareRead?.IsCompleted == true) softwareRead = null;
+            var previous = candidates.ToArray();
             softwareRead ??= Task.Run(() =>
             {
                 var usage = MySoftware.ReadUsage(token);
-                return (Apps: SoftwareDiscovery.Read(token, usage: usage), Usage: usage);
+                return (Apps: SoftwareDiscovery.Read(token, usage: usage, previous: previous), Usage: usage);
             }, token);
             var result = await softwareRead.WaitAsync(token);
             if (discovery != current || revision != activityRevision) return false;
@@ -120,6 +121,7 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
+            RuntimeLog.Write($"software-refresh cancelled elapsedMs={started.ElapsedMilliseconds} retained={candidates.Count}");
             if (discovery == current) StatusText.Text = L.T("更新未完成，继续显示上次保存的内容。");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
@@ -153,7 +155,7 @@ public partial class MainWindow : Window
         var pinned = store.Library.Entries.Select(e => e.Id).ToHashSet();
         if (previous.Length != entries.Count || previous.Where((old, index) =>
             !old.Target.Equals(entries[index].Target, StringComparison.OrdinalIgnoreCase)
-            || old.Title != entries[index].Title || old.CategoryId != entries[index].CategoryId
+            || old.Title != entries[index].Title || old.CategoryId != entries[index].CategoryId || old.Activity != entries[index].Activity
             || pinned.Contains(entries[index].Id) && old.Id != entries[index].Id).Any())
         {
             var selected = (EntryList.SelectedItem as MenuEntry)?.Target;
@@ -172,7 +174,7 @@ public partial class MainWindow : Window
             : store.Library.WebsitesRecentFirst ? L.T("Chrome 与 Edge 合并，按最后打开时间排序；同域名显示一项。") : L.T("Chrome 与 Edge 合并，按累计访问次数排序；同域名显示一项。")
             : folderView ? store.Library.FoldersRecentFirst ? L.T("按文件夹最近打开时间排序；外部历史时间可能近似。")
             : L.T("按文件夹打开次数和近期文件活动排序；无完整系统频率统计。")
-            : L.T("按本机使用活动排序，最多 30 个软件。");
+            : L.T("常用软件显示前 30 个。搜索可查找其他软件，悬停查看使用记录。");
         if (softwareView && entries.Count == 0 && keyword.Length == 0) SearchStatus.Text = L.T("暂无可用软件活动记录；可以搜索或添加常用软件。");
         if ((recentView || folderView) && store.Library.ShowWindowsRecentDocuments && recentReadFailures > 0)
             SearchStatus.Text = L.T("更新未完成，继续显示上次保存的内容。");

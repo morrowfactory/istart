@@ -153,6 +153,8 @@ internal static partial class SmokeTest
         Check(appResults.Count == 30 && appResults[0].Target == "app-39" && appResults[^1].Target == "app-10", "我的软件按使用活动降序且最多三十项");
         Check(MySoftware.Build([], appCandidates, [], new Dictionary<string, int>(), new HashSet<string>()).Count == 0, "无活动依据不填充已安装软件推荐");
         Check(MySoftware.Build([], appCandidates, [], usage, new HashSet<string> { "app-39" })[0].Target == "app-38", "我的软件隐藏项排除");
+        Check(MySoftware.Build([], appCandidates, [], usage, new HashSet<string>(), "exe-0").Single().Target == "app-0",
+            "搜索程序路径先于前 30 名限制");
         var window = new MainWindow(store, false);
         var groupedList = (System.Windows.Controls.ListBox)window.FindName("EntryList");
         Check(groupedList.Items.OfType<MenuEntry>().Single().Target == program && store.Library.Entries.SequenceEqual(originalOrder), "我的软件仅显示程序，不改原入口顺序");
@@ -224,6 +226,13 @@ internal static partial class SmokeTest
         window.candidates = [new("ChatGPT", @"shell:AppsFolder\OpenAI.Codex_test!App")];
         search.Text = "Codex";
         Check(groupedList.Items.Count == 1, "商店应用标识搜索");
+        window.candidates = [new("示例", "example.lnk", "sample-code.exe", RegisteredIds: ["Vendor.DesignTool"])];
+        window.softwareUsage = new(StringComparer.OrdinalIgnoreCase) { ["Vendor.DesignTool"] = 17 };
+        search.Text = "designTool";
+        Check(groupedList.Items.OfType<MenuEntry>().Single().Activity == L.F("Windows 切换计数 {0}", 17),
+            "注册标识命中后保留使用记录");
+        search.Text = "sample-code";
+        Check(groupedList.Items.Count == 1, "主界面保留按可执行文件名匹配的结果");
         search.Clear();
         Check(window.FindName("SoftwarePanel") is null && window.FindName("CategoryName") is null, "软件推荐和分类输入控件已移除");
         window.candidates = [];
@@ -274,13 +283,25 @@ internal static partial class SmokeTest
         content.UpdateLayout();
         Check(groupedList.Visibility == Visibility.Collapsed && ((System.Windows.Controls.ScrollViewer)window.FindName("ComputerScroll")).Visibility == Visibility.Visible, "我的电脑独立内容区切换");
         var computerScroll = (System.Windows.Controls.ScrollViewer)window.FindName("ComputerScroll");
-        var computerBitmap = new RenderTargetBitmap(740, 660, 96, 96, PixelFormats.Pbgra32);
-        computerBitmap.Render(backdrop); computerBitmap.Render(content);
-        var computerEncoder = new PngBitmapEncoder(); computerEncoder.Frames.Add(BitmapFrame.Create(computerBitmap));
-        using (var stream = File.Create(Path.Combine(output, "menu-computer.png"))) computerEncoder.Save(stream);
-        Check(computerScroll.ExtentHeight <= computerScroll.ViewportHeight + 1, $"默认尺寸下五个磁盘与七个控制面板分类无需滚动：内容 {computerScroll.ExtentHeight}，可视 {computerScroll.ViewportHeight}");
+        var computerPanel = (System.Windows.Controls.StackPanel)window.FindName("ComputerPanel");
+        foreach (var theme in new[] { "Windows", "Google" })
+        {
+            if (store.Library.Theme != theme) window.SetTheme(theme);
+            RenderLanguage(content, 724, 621, Path.Combine(output, theme == "Windows" ? "menu-computer.png" : "menu-computer-Google.png"));
+            var categories = computerPanel.Children.OfType<System.Windows.Controls.Expander>().Single();
+            var items = computerPanel.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>()
+                .Append((System.Windows.Controls.Primitives.UniformGrid)categories.Content).SelectMany(g => g.Children.OfType<System.Windows.Controls.Button>()).ToList();
+            Check(items.Count == 15 && items.All(b => b.BorderThickness == new Thickness(0)), "三组系统入口无常驻边框");
+            Check(computerScroll.ExtentHeight <= computerScroll.ViewportHeight + 1, $"{theme} 默认尺寸五个磁盘与七个控制面板分类无需滚动：内容 {computerScroll.ExtentHeight}，可视 {computerScroll.ViewportHeight}");
+            categories.IsExpanded = false;
+            content.UpdateLayout();
+            Check(categories.ActualHeight < 48, "控制面板分类可以折叠");
+            categories.IsExpanded = true;
+        }
         search.Text = "网络";
-        Check(((System.Windows.Controls.StackPanel)window.FindName("ComputerPanel")).Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().SelectMany(g => g.Children.OfType<System.Windows.Controls.Button>()).Count() == 1, "我的电脑搜索过滤系统入口");
+        Check(computerPanel.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.Count == 1, "我的电脑搜索隐藏空磁盘组");
+        search.Text = "no-such-device";
+        Check(computerPanel.Children.Count == 1 && computerPanel.Children[0] is System.Windows.Controls.TextBlock, "无搜索结果时隐藏所有分组");
         search.Clear();
         navigation.SelectedIndex = 0;
         window.SetTheme("Google");
@@ -367,5 +388,28 @@ internal static partial class SmokeTest
             "注册应用标识参与排名，保留原快捷方式并区分共用启动程序的应用");
         Check(MySoftware.Build([], registered, [], registeredUsage, new HashSet<string> { portable }).All(entry => entry.Target != shortcut),
             "已隐藏的程序仍按已确认的同一应用标识排除");
+        var systemApp = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        var normalized = MySoftware.NormalizeUsage(new Dictionary<string, int>
+        {
+            [@"{1ac14e77-02e7-4e5d-b744-2eb1ae5198b7}\cmd.exe"] = 51, [systemApp] = 2
+        });
+        Check(normalized.Count == 1 && normalized[systemApp] == 51, "旧缓存系统目录标识与完整路径合并且不累加");
+        var notepad = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+        const string package = @"shell:AppsFolder\Microsoft.WindowsNotepad_8wekyb3d8bbwe!App";
+        var editors = new SoftwareCandidate[] { new("记事本", notepad, notepad), new("记事本", package),
+            new("记事本", @"D:\Other\notepad.exe", @"D:\Other\notepad.exe") };
+        var editorCounts = new Dictionary<string, int> { [notepad] = 40, [package[17..]] = 30, [editors[2].Shortcut] = 10 };
+        Check(MySoftware.Build([], editors, [], editorCounts, new HashSet<string>()).Select(e => e.Target)
+            .SequenceEqual(new[] { package, editors[2].Shortcut }), "系统与商店记事本去重，保留其他同名程序");
+        Check(MySoftware.Build([], editors[..1], [], editorCounts, new HashSet<string>()).Single().Target == notepad,
+            "未安装商店记事本时保留原生记事本");
+        var desktopApp = new SoftwareCandidate("示例", "sample.lnk", @"C:\Test\示例.exe");
+        var switches = new Dictionary<string, int> { ["electron.app.示例"] = 14 };
+        var rankedApp = MySoftware.Build([], [desktopApp], [new("sample.lnk", "示例", DateTimeOffset.Now, 2)], switches, new HashSet<string>()).Single();
+        Check(rankedApp.Activity!.Contains("14") && rankedApp.Activity.Contains("iStart"), "切换与启动计数分开显示");
+        Check(MySoftware.Build([], [desktopApp, desktopApp with { Executable = @"D:\Test\示例.exe" }], [], switches, new HashSet<string>()).Count == 0,
+            "同名不同路径不推断 Electron 软件记录");
+        var cached = SoftwareDiscovery.Read(CancellationToken.None, [], evidence, [new("旧标题", portable, portable)]);
+        Check(cached.Single(a => a.Executable == portable).Title == "旧标题", "直接程序入口保留缓存名称");
     }
 }

@@ -1,6 +1,12 @@
 [English](../SEARCH_VALIDATION.md) | [简体中文](SEARCH_VALIDATION.md)
 
-# 搜索修复验证：preview.7
+# 搜索与输入验证
+
+## preview.35 直接输入和查找软件
+
+用 Win 键或任务栏 iStart 图标打开菜单，直接输入软件名、程序路径或注册的应用标识。软件未进入常用前 30 项时，也可以通过搜索找到。结果仍限 30 项。详见[活动来源](ACTIVITY_VIEWS.md)和[焦点验证](FOREGROUND_VALIDATION.md)。
+
+## preview.7 搜索修复
 
 2026-10-13。截图输入 codex 后推荐区不变：旧版 TextChanged 仅筛选收藏，推荐前 12 项没有参与搜索；同时只发现传统 exe 快捷方式，漏掉商店应用。
 
