@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -91,7 +90,7 @@ public partial class MainWindow
                 ToolTip = item.Detail.Length > 0 ? item.Title + "\n" + item.Detail : item.Title };
             System.Windows.Automation.AutomationProperties.SetName(button, item.Title);
             if (item.Detail.Length > 0) button.MinHeight = 62;
-            button.Click += (_, _) => OpenComputerItem(item);
+            button.Click += (_, _) => OpenTarget(item.Target, recordLaunch: false);
             return button;
         }
         var drives = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
@@ -122,16 +121,5 @@ public partial class MainWindow
         if (ComputerPanel.Children.Count == 0)
             ComputerPanel.Children.Add(new TextBlock { Text = L.T("没有匹配的系统项目。"), Margin = new Thickness(9, 10, 0, 0) });
         SearchStatus.Text = L.T("硬盘分区、回收站、网络与控制面板；点击打开 Windows 原生页面。");
-    }
-
-    private void OpenComputerItem(ComputerItem item)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true, ArgumentList = { item.Target } });
-            StatusText.Text = L.T("已交给 Windows 打开。");
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        { StatusText.Text = L.T("Windows 暂时无法打开此项目，请检查设备或系统策略。"); }
     }
 }

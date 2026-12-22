@@ -11,6 +11,8 @@ namespace IStart;
 public partial class MainWindow : Window
 {
     private readonly LibraryStore store;
+    internal Func<ProcessStartInfo, Process?> StartEntry { get; init; } = Process.Start;
+    private (MenuEntry Entry, Point Point)? appClick;
     internal UpdateService Updates { get; }
     private bool ready;
     internal List<SoftwareCandidate> candidates = [];
@@ -62,7 +64,7 @@ public partial class MainWindow : Window
         EntryList.SizeChanged += (_, _) => { if (folderView) QueueMenuRefresh(false); };
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible) { PauseMenuRefresh(); Topmost = false; activatingMenu = false; presentation++; }
+            if (!IsVisible) { appClick = null; PauseMenuRefresh(); Topmost = false; activatingMenu = false; presentation++; }
         };
         if (store.Recovered) StatusText.Text = L.T("主配置损坏，已读取上一份配置。请核对收藏后再修改。");
         Closed += (_, _) => { menuClosed = true; PauseMenuRefresh(); discovery?.Cancel(); Updates.Dispose(); };
@@ -300,25 +302,62 @@ public partial class MainWindow : Window
         if (sender is Button { Tag: Guid id }) RemoveById(id);
         e.Handled = true;
     }
+    private void BeginAppClick(object sender, MouseButtonEventArgs e)
+    {
+        appClick = softwareView && e.ClickCount == 1 && !IsButton(e.OriginalSource)
+            && ItemAt<MenuEntry>(EntryList, e.OriginalSource) is { } entry ? (entry, e.GetPosition(EntryList)) : null;
+    }
+    private void EndAppClick(object sender, MouseButtonEventArgs e)
+    {
+        var pressed = appClick;
+        appClick = null;
+        if (!softwareView || pressed is not { } start) return;
+        var point = e.GetPosition(EntryList);
+        if (Math.Abs(point.X - start.Point.X) >= SystemParameters.MinimumHorizontalDragDistance
+            || Math.Abs(point.Y - start.Point.Y) >= SystemParameters.MinimumVerticalDragDistance
+            || EntryList.InputHitTest(point) is not { } hit || IsButton(hit)
+            || !ReferenceEquals(start.Entry, ItemAt<MenuEntry>(EntryList, hit))) return;
+        OpenEntry(start.Entry);
+    }
     private void OpenSelected(object sender, MouseButtonEventArgs e)
     {
+        if (softwareView || e.ChangedButton != MouseButton.Left || IsButton(e.OriginalSource)) return;
         var entry = ItemAt<MenuEntry>(EntryList, e.OriginalSource);
-        if (entry is null || IsButton(e.OriginalSource)) return;
-        if (!websiteView && !entry.Target.StartsWith("shell:AppsFolder\\", StringComparison.Ordinal) && !File.Exists(entry.Target) && !Directory.Exists(entry.Target)) { StatusText.Text = L.T("目标已移动、删除或暂时离线，可右键重新定位，或移除此入口。"); return; }
+        if (entry is not null) OpenEntry(entry);
+    }
+    internal void OpenEntry(MenuEntry entry)
+    {
+        if (!websiteView && !entry.Target.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase)
+            && !File.Exists(entry.Target) && !Directory.Exists(entry.Target))
+        {
+            StatusText.Text = L.T("目标已移动、删除或暂时离线，可右键重新定位，或移除此入口。");
+            return;
+        }
         OpenTarget(entry.Target, entry.Title);
     }
-    private void OpenTarget(string target, string? title = null)
+    private void OpenTarget(string target, string? title = null, bool recordLaunch = true)
     {
         try
         {
-            if (target.StartsWith("shell:AppsFolder\\", StringComparison.Ordinal))
-                Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true, ArgumentList = { target } });
-            else Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-            StatusText.Text = L.T("已交给 Windows 打开。");
-            try { store.RecordLaunch(target, title ?? Path.GetFileName(target)); RefreshEntries(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = L.T("已打开，但本次启动记录暂时无法保存。"); }
+            // ShellExecute can activate an existing app without returning a process handle.
+            using var process = StartEntry(new ProcessStartInfo(target) { UseShellExecute = true });
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { StatusText.Text = L.T("Windows 未能打开此入口，请检查文件关联或目标是否可用。"); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException)
+        {
+            var code = ex is System.ComponentModel.Win32Exception error ? error.NativeErrorCode : ex.HResult;
+            var shellApp = target.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase);
+            RuntimeLog.Write($"entry-open-failed shellApp={shellApp} error={code}");
+            StatusText.Text = code == 5 || ex is UnauthorizedAccessException
+                ? L.T("Windows 拒绝了启动请求。请检查应用权限或联系管理员。")
+                : recordLaunch ? L.T("Windows 未能打开此入口，请检查文件关联或目标是否可用。")
+                : L.T("Windows 暂时无法打开此项目，请检查设备或系统策略。");
+            return;
+        }
+        StatusText.Text = L.T("已交给 Windows 打开。");
+        if (!recordLaunch) return;
+        try { store.RecordLaunch(target, title ?? Path.GetFileName(target)); RefreshEntries(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        { StatusText.Text = L.T("已打开，但本次启动记录暂时无法保存。"); }
     }
     private void OpenNative(object sender, RoutedEventArgs e)
     {

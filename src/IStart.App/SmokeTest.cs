@@ -155,11 +155,34 @@ internal static partial class SmokeTest
         Check(MySoftware.Build([], appCandidates, [], usage, new HashSet<string> { "app-39" })[0].Target == "app-38", "我的软件隐藏项排除");
         Check(MySoftware.Build([], appCandidates, [], usage, new HashSet<string>(), "exe-0").Single().Target == "app-0",
             "搜索程序路径先于前 30 名限制");
-        var window = new MainWindow(store, false);
+        var requests = new List<string>();
+        var denyLaunch = false;
+        var window = new MainWindow(store, false)
+        {
+            StartEntry = info =>
+            {
+                Check(info.UseShellExecute && info.ArgumentList.Count == 0 && info.Arguments.Length == 0, "入口直接交给 Windows 打开");
+                requests.Add(info.FileName);
+                if (denyLaunch) throw new System.ComponentModel.Win32Exception(5);
+                return null; // Windows may activate an existing instance.
+            }
+        };
         var groupedList = (System.Windows.Controls.ListBox)window.FindName("EntryList");
         Check(groupedList.Items.OfType<MenuEntry>().Single().Target == program && store.Library.Entries.SequenceEqual(originalOrder), "我的软件仅显示程序，不改原入口顺序");
         var navigation = (System.Windows.Controls.ListBox)window.FindName("CategoryList");
         var priorLaunches = store.Library.Launches.ToList();
+        var shortcut = Path.Combine(fixture, "示例 软件.lnk");
+        File.WriteAllText(shortcut, "fixture only, never executed");
+        var appTargets = new[] { @"shell:AppsFolder\Microsoft.WindowsNotepad_8wekyb3d8bbwe!App",
+            @"shell:AppsFolder\Example_1234567890123!App", program, shortcut };
+        foreach (var target in appTargets) window.OpenEntry(new(Guid.NewGuid(), target, "测试", Guid.Empty));
+        Check(requests.SequenceEqual(appTargets) && appTargets.All(t => store.Library.Launches.Single(l => l.Target == t).Count == 1),
+            "记事本、其他商店应用、程序与快捷方式保留原始目标且只记录一次");
+        denyLaunch = true;
+        window.OpenEntry(new(Guid.NewGuid(), appTargets[0], "记事本", Guid.Empty));
+        Check(requests.Count == appTargets.Length + 1 && store.Library.Launches.Single(l => l.Target == appTargets[0]).Count == 1
+            && window.StatusText.Text.Contains("拒绝"), "拒绝启动时提示原因，不重试、不增加使用次数");
+        denyLaunch = false;
         store.Change(s =>
         {
             s.ShowWindowsRecentDocuments = false;
@@ -292,6 +315,12 @@ internal static partial class SmokeTest
             var items = computerPanel.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>()
                 .Append((System.Windows.Controls.Primitives.UniformGrid)categories.Content).SelectMany(g => g.Children.OfType<System.Windows.Controls.Button>()).ToList();
             Check(items.Count == 15 && items.All(b => b.BorderThickness == new Thickness(0)), "三组系统入口无常驻边框");
+            requests.Clear();
+            foreach (var button in items) button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Check(requests.SequenceEqual(window.computer.Drives.Select(i => i.Target)
+                .Concat([ComputerItems.RecycleBin, ComputerItems.Network, ComputerItems.ControlPanel])
+                .Concat(window.computer.ControlPanel.Select(i => i.Target))) && store.Library.Launches.SequenceEqual(priorLaunches),
+                "磁盘、回收站、网络和控制面板直接打开，不写入个人记录");
             Check(computerScroll.ExtentHeight <= computerScroll.ViewportHeight + 1, $"{theme} 默认尺寸五个磁盘与七个控制面板分类无需滚动：内容 {computerScroll.ExtentHeight}，可视 {computerScroll.ViewportHeight}");
             categories.IsExpanded = false;
             content.UpdateLayout();

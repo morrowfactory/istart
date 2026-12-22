@@ -51,20 +51,19 @@ $notes = Join-Path $env:RUNNER_TEMP "istart-$version-notes.md"
 @"
 $($ApprovalNote.Split('。')[0])
 
-Windows 个人开始菜单预览版。本版改进菜单唤醒、搜索聚焦、软件活动匹配和截屏快捷键，更新两种外观。
+Windows 个人开始菜单预览版。本版修复记事本等商店应用可能无法启动的问题，「我的软件」改为单击打开。
 
 ## 更新内容与修复
 
-- 单击任务栏 iStart 图标打开，再点一次收起。菜单最小化后可以恢复，打开时自动聚焦搜索框。
-- 截屏首选 Alt+Shift+A。若被占用，保留可用组合或尝试 Ctrl+Alt+A、Ctrl+Alt+Shift+A。悬停剪刀图标或进入设置可查看实际快捷键。
-- 「我的软件」支持按程序路径和已注册的应用标识搜索。悬停可分别查看 Windows 切换计数和 iStart 启动记录。
-- 设置中可预览并切换 Windows 和 Google 风格。「我的电脑」减少边框，保留三列磁盘和可折叠的七个控制面板分类。
-- 异常退出后保留接管偏好和原生菜单恢复入口。活动缓存仍按本机时间每天 12:30 和 18:00 更新。
+- Windows 和 Google 两种风格下，单击软件图标或列表行即可打开。文件、文件夹和网站仍然双击打开。
+- 记事本及其他商店应用直接通过 Windows 应用入口启动，避免额外启动资源管理器时被拒绝。
+- 「我的电脑」的磁盘、回收站、网络和控制面板共用这套打开方式，系统入口不会写入个人文件历史。
+- Windows 拒绝启动时会提示原因，启动次数保持不变。
 - 安装包 $name 用于 Windows x64 当前账户，包含离线运行环境。升级保留个人入口和设置。
 
 ## 范围与已知限制
 
-- Windows 11 内部版本 26300 上已实测搜索和截屏，个别启动场景仍可能未获得前台焦点。Windows 10、多屏及长时间运行仍待进一步验证。
+- 在 Windows 11 内部版本 26300 上已实测两种风格单击打开记事本。其他应用未逐一启动，Windows 10 和多屏场景仍待实机验证。
 - 开始接管需要主动启用并成功定位开始按钮。设置可切回原生菜单，退出 iStart 会释放接管。
 - 安装包为未签名的预览版。卸载保留个人配置。
 
@@ -77,7 +76,8 @@ main 分支保护状态为 $($branch.protected)。本次使用会话明确授权
 安装包、校验文件和 release-manifest.json 由 GitHub Actions 发布；请保留个人配置和已验证的上一安装包用于回退。
 "@ | Set-Content -LiteralPath $notes -Encoding utf8
 Assert-LatestMain
-gh release create $tag --repo $repo --target $ReleaseSha --title "iStart $version 预览版" --notes-file $notes --prerelease --draft
+$title = $ApprovalNote.Split('。')[0].Replace('`', '')
+gh release create $tag --repo $repo --target $ReleaseSha --title $title --notes-file $notes --prerelease --draft
 gh release upload $tag $package.FullName $hashFile $manifest --repo $repo
 Assert-LatestMain
 gh release edit $tag --repo $repo --draft=false --latest=false
