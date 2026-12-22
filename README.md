@@ -5,19 +5,19 @@
 | Platform | Independent preview | Download |
 | --- | --- | --- |
 | [Mac](docs/MACOS.md) · macOS 13+, Apple silicon and Intel | [Mac 0.1.0-preview.1](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) | [Universal DMG](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg) |
-| Windows 10/11 · x64 | [Windows 0.2.0-preview.35](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.35) | [Windows installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.35/iStart-Setup-0.2.0-preview.35.exe) |
+| Windows 10/11 · x64 | [Windows 0.2.0-preview.36](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.36) | [Windows installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.36/iStart-Setup-0.2.0-preview.36.exe) |
 
 ## iStart for Windows
 
 A compact, personal Windows Start menu for frequently used apps, recent files, folders, and websites. Keep everyday shortcuts together and your desktop clear.
 
-**0.2.0-preview.35**
+**0.2.0-preview.36**
 
-This release improves keyboard focus, taskbar toggling, and app activity matching. It adds screenshot shortcut fallback, two visual theme previews, and a simpler My Computer layout. The installer includes the offline runtime and both interface languages. See [Package size](docs/PACKAGE_SIZE.md).
+Single-click an icon or list row in My Apps to open it. This release fixes a launch failure affecting Notepad and other Microsoft Store apps. My Computer uses the same Windows shell launch method. If Windows denies a request, iStart explains the error and leaves the launch count unchanged. The installer includes the offline runtime and both interface languages. See [Package size](docs/PACKAGE_SIZE.md).
 
 The interface follows the Windows display language by default. You can select Simplified Chinese or English in Settings and apply the change immediately. Chinese display languages use Simplified Chinese; English and other currently unsupported languages use English. The menu, Settings, screenshot editor, and updater are localized. App names, filenames, URLs, and release notes retain their original text. See [Interface localization](docs/LOCALIZATION.md).
 
-[Download the Windows x64 installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.35/iStart-Setup-0.2.0-preview.35.exe) · [Release and checksums](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.35) · [All releases](https://github.com/morrowfactory/istart/releases)
+[Download the Windows x64 installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.36/iStart-Setup-0.2.0-preview.36.exe) · [Release and checksums](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.36) · [All releases](https://github.com/morrowfactory/istart/releases)
 
 | Windows 11 Fluent | Google |
 | --- | --- |
@@ -27,6 +27,7 @@ The interface follows the Windows display language by default. You can select Si
 
 - **Open and close.** Click the pinned iStart icon to open or restore the menu. Click it again or press Esc to dismiss it. Enable Start integration in Settings to use the Windows key and Start button. If integration pauses, click **+** in the footer to retry. See [recovery options](docs/RESIDENT_VALIDATION.md).
 - **Find an app.** Start typing its name or executable path. Search covers the full local app list before applying the 30-result limit. Hover over an item to compare Windows switches and iStart launches. See [activity sources](docs/ACTIVITY_VIEWS.md).
+- **Open an app.** Single-click an icon or a row in My Apps. Files, folders, and websites still open with a double-click.
 - **Capture the screen.** Hover over the scissors to check the active shortcut. If the default is busy, iStart can use a [backup shortcut](docs/SCREENSHOT_VALIDATION.md).
 
 ## Features
