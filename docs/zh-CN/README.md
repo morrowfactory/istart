@@ -5,19 +5,19 @@
 | 平台 | 独立预览版本 | 下载 |
 | --- | --- | --- |
 | [苹果电脑版](MACOS.md) · macOS 13 及以上，Apple 芯片和 Intel | [Mac 0.1.0-preview.1](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) | [Mac 通用 DMG](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg) |
-| Windows 10/11 · x64 | [Windows 0.2.0-preview.36](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.36) | [Windows 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.36/iStart-Setup-0.2.0-preview.36.exe) |
+| Windows 10/11 · x64 | [Windows 0.2.0-preview.37](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.37) | [Windows 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.37/iStart-Setup-0.2.0-preview.37.exe) |
 
 ## iStart Windows 版
 
 把常用软件、最近文件、文件夹和网站集中到一个紧凑的 Windows 个人开始菜单，让桌面更清爽。
 
-**0.2.0-preview.36 预览版**
+**0.2.0-preview.37 预览版**
 
-在「我的软件」中单击图标或列表行即可打开软件。本版修复了记事本等商店应用可能无法打开的问题，「我的电脑」也采用相同的 Windows 系统调用。Windows 拒绝启动时，iStart 会提示原因，启动次数保持不变。安装包包含离线运行环境和中英文资源。详见[安装包优化](PACKAGE_SIZE.md)。
+「我的网站」现在显示 Chrome 和 Edge 在本机保存的网站图标。没有可用图标或关闭浏览器历史读取时，显示域名首字母。图标在后台加载，不向外部服务发送网址。
 
 界面默认跟随 Windows 显示语言，可手动选择简体中文或 English，立即应用并保存。中文系统使用简体中文，英文及暂未支持的系统语言使用英文。主菜单、设置、截屏和升级页提供中英文；软件名、文件名、网址及发布说明保持原文。详见[语言说明与验证](LOCALIZATION.md)。
 
-[下载 Windows x64 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.36/iStart-Setup-0.2.0-preview.36.exe) · [版本与校验文件](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.36) · [所有版本](https://github.com/morrowfactory/istart/releases)
+[下载 Windows x64 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.37/iStart-Setup-0.2.0-preview.37.exe) · [版本与校验文件](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.37) · [所有版本](https://github.com/morrowfactory/istart/releases)
 
 | Windows 11 Fluent | Google |
 | --- | --- |

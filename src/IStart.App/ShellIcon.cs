@@ -79,6 +79,11 @@ public static class ShellIcon
     private static async void Changed(DependencyObject source, DependencyPropertyChangedEventArgs args)
     {
         if (source is not Image image) return;
+        if (args.NewValue is string url && Uri.TryCreate(url, UriKind.Absolute, out var site) && site.Scheme is "http" or "https")
+        {
+            image.SetResourceReference(Image.SourceProperty, site.GetLeftPart(UriPartial.Authority) + "/");
+            return;
+        }
         image.Source = args.NewValue is string { Length: 3 } drive && drive[1] == ':' && drive[2] == '\\'
             ? (ImageSource)Application.Current.FindResource("DrivePlaceholder") : Placeholder.Value;
         if (args.NewValue is not string path || path.Length == 0) return;

@@ -152,6 +152,7 @@ public partial class MainWindow : Window
     private void ApplyEntries(List<MenuEntry> entries)
     {
         var keyword = SearchBox.Text.Trim();
+        UpdateWebsiteIcons(entries);
         // Suggestions receive fresh IDs when ranked. Keep existing controls when only those IDs changed.
         var previous = EntryList.Items.OfType<MenuEntry>().ToArray();
         var pinned = store.Library.Entries.Select(e => e.Id).ToHashSet();
