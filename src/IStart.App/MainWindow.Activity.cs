@@ -55,6 +55,7 @@ public partial class MainWindow
             var snapshot = CaptureActivity();
             if (completed.All(ok => ok)) snapshot.LastRefreshedAt = DateTimeOffset.Now;
             activityCache.Save(snapshot);
+            if (completed is [_, _, true]) siteIcons.RetryMissing();
             activityRefreshedAt = snapshot.LastRefreshedAt;
             RuntimeLog.Write($"activity-cache saved apps={candidates.Count} files={windowsRecent.Count} folders={recentFolders.Count} partial={completed.Any(ok => !ok)}");
         }
@@ -95,6 +96,7 @@ public partial class MainWindow
     private void ResetActivityCache(bool clearSoftware)
     {
         activityRevision++;
+        if (clearSoftware || !store.Library.ShowBrowserHistory) siteIcons.Clear(EntryList.Resources);
         activityCache.Clear();
         if (clearSoftware) { candidates = []; softwareUsage = new(StringComparer.OrdinalIgnoreCase); activityRefreshedAt = null; }
         if (clearSoftware || !store.Library.ShowWindowsRecentDocuments) { windowsRecent = []; recentFolders = []; }
