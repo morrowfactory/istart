@@ -9,39 +9,78 @@ namespace IStart;
 
 public partial class MainWindow
 {
-    private readonly Dictionary<string, ImageSource> siteIcons = new();
-    private HashSet<string> displayedSites = [];
-    private CancellationTokenSource? pendingIcons;
+    private readonly WebsiteIconCache siteIcons = new();
 
     private async void UpdateWebsiteIcons(List<MenuEntry> entries)
     {
         var sites = entries.Where(e => e.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                 || e.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            .Select(e => Uri.TryCreate(e.Target, UriKind.Absolute, out var uri) ? uri.GetLeftPart(UriPartial.Authority) + "/" : null)
-            .OfType<string>().ToHashSet();
-        var enabled = readWebsiteSources && store.Library.ShowBrowserHistory;
-        if (!enabled) siteIcons.Clear();
-        foreach (var key in displayedSites.Except(sites)) EntryList.Resources.Remove(key);
-        displayedSites = sites;
-        pendingIcons?.Cancel();
-        foreach (var key in sites)
-            EntryList.Resources[key] = siteIcons.GetValueOrDefault(key) ?? WebsiteHistory.Initial(new Uri(key));
-        if (!enabled || sites.Count == 0) return;
-        var missing = sites.Except(siteIcons.Keys).ToArray();
-        if (missing.Length == 0) return;
-        using var request = new CancellationTokenSource();
-        pendingIcons = request;
+            .Select(e => WebsiteHistory.IconOrigin(e.Target)).OfType<string>().ToHashSet();
         try
         {
-            await Task.Delay(120, request.Token);
-            var icons = await Task.Run(() => WebsiteHistory.ReadIcons(missing, request.Token), request.Token);
-            if (request.IsCancellationRequested || !store.Library.ShowBrowserHistory || menuClosed) return;
-            if (siteIcons.Count + icons.Count > 256) siteIcons.Clear();
-            foreach (var (key, icon) in icons) EntryList.Resources[key] = siteIcons[key] = icon;
+            await siteIcons.UpdateAsync(EntryList.Resources, sites, readWebsiteSources && store.Library.ShowBrowserHistory,
+                async (missing, token) =>
+                {
+                    await Task.Delay(120, token);
+                    var icons = await Task.Run(() => WebsiteHistory.ReadIcons(missing, token), token);
+                    return menuClosed || !store.Library.ShowBrowserHistory ? [] : icons;
+                });
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { RuntimeLog.Write("website-icons-failed " + ex.GetType().Name); }
-        finally { if (pendingIcons == request) pendingIcons = null; }
+    }
+}
+
+internal readonly record struct WebsiteIcon(BitmapSource? Image, bool Exact);
+
+internal sealed class WebsiteIconCache
+{
+    private readonly Dictionary<string, WebsiteIcon> cache = new();
+    private HashSet<string> displayed = [];
+    private CancellationTokenSource? pending;
+
+    internal void Clear(ResourceDictionary resources)
+    {
+        pending?.Cancel();
+        cache.Clear();
+        foreach (var key in displayed) resources.Remove(key);
+        displayed = [];
+    }
+
+    internal void RetryMissing()
+    {
+        pending?.Cancel();
+        foreach (var (key, icon) in cache)
+            if (!icon.Exact) cache.Remove(key);
+    }
+
+    internal async Task UpdateAsync(ResourceDictionary resources, HashSet<string> sites, bool enabled,
+        Func<string[], CancellationToken, Task<Dictionary<string, WebsiteIcon>>> read)
+    {
+        if (!enabled) Clear(resources);
+        if (pending is { IsCancellationRequested: false } && displayed.SetEquals(sites)) return;
+        pending?.Cancel();
+        foreach (var key in displayed.Except(sites)) resources.Remove(key);
+        displayed = sites;
+        foreach (var key in sites)
+            resources[key] = cache.GetValueOrDefault(key).Image ?? WebsiteHistory.Initial(new Uri(key));
+        if (!enabled) return;
+        var missing = sites.Except(cache.Keys).ToArray();
+        if (missing.Length == 0) return;
+        using var request = new CancellationTokenSource();
+        pending = request;
+        try
+        {
+            var results = await read(missing, request.Token);
+            if (request.IsCancellationRequested) return;
+            if (cache.Count + results.Count > 256) cache.Clear();
+            foreach (var (key, icon) in results)
+            {
+                if (cache.Count < 256) cache[key] = icon;
+                if (icon.Image is not null) resources[key] = icon.Image;
+            }
+        }
+        finally { if (pending == request) pending = null; }
     }
 }
 
@@ -51,28 +90,50 @@ internal static partial class WebsiteHistory
     [DllImport(Sqlite, CallingConvention = CallingConvention.Cdecl)] private static extern int sqlite3_column_bytes(nint statement, int column);
     [DllImport(Sqlite, CallingConvention = CallingConvention.Cdecl)] private static extern int sqlite3_bind_text(nint statement, int index, [MarshalAs(UnmanagedType.LPUTF8Str)] string value, int size, nint destroy);
 
-    internal static Dictionary<string, ImageSource> ReadIcons(string[] origins, CancellationToken token, IEnumerable<string>? files = null)
+    internal static string? IconOrigin(string value) => Address(value)?.GetLeftPart(UriPartial.Authority) is { } origin
+        ? origin + "/" : null;
+
+    internal static Dictionary<string, WebsiteIcon> ReadIcons(string[] origins, CancellationToken token, IEnumerable<string>? files = null)
     {
-        var icons = new Dictionary<string, ImageSource>();
+        var icons = new Dictionary<string, WebsiteIcon>();
+        var targets = new List<(string Key, string Exact, string? Alternate)>();
+        foreach (var key in origins.Distinct())
+        {
+            if (Address(key) is not { } uri) continue;
+            var host = uri.HostNameType == UriHostNameType.Dns ? uri.IdnHost : uri.Host;
+            var exact = uri.Scheme + "://" + host + (uri.IsDefaultPort ? "" : ":" + uri.Port) + "/";
+            var alternate = uri.IsDefaultPort ? (uri.Scheme == "http" ? "https://" : "http://") + host + "/" : null;
+            targets.Add((key, exact, alternate));
+        }
+        var complete = true;
         foreach (var path in files ?? Profiles().Select(p => Path.Combine(Path.GetDirectoryName(p)!, "Favicons")))
         {
             token.ThrowIfCancellationRequested();
-            if (icons.Count == origins.Length) break;
+            if (targets.All(t => icons.GetValueOrDefault(t.Key).Exact)) break;
             if (!File.Exists(path)) continue;
             try
             {
                 WithSnapshot(path, token, db =>
                 {
-                    foreach (var origin in origins)
+                    foreach (var (key, exact, alternate) in targets)
                     {
                         token.ThrowIfCancellationRequested();
-                        if (!icons.ContainsKey(origin) && ReadIcon(db, origin) is { } icon) icons[origin] = icon;
+                        // Keep looking for an exact match in later profiles, even after a fallback.
+                        var current = icons.GetValueOrDefault(key);
+                        if (current.Exact) continue;
+                        if (ReadIcon(db, exact) is { } match) icons[key] = new(match, true);
+                        else if (current.Image is null && alternate != null && ReadIcon(db, alternate) is { } fallback)
+                            icons[key] = new(fallback, false);
                     }
                     return true;
                 });
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { complete = false; }
         }
+        token.ThrowIfCancellationRequested();
+        // A failed snapshot cannot establish that an icon is missing.
+        if (complete)
+            foreach (var target in targets) icons.TryAdd(target.Key, default);
         return icons;
     }
 
@@ -84,12 +145,13 @@ internal static partial class WebsiteHistory
             WHERE m.page_url>=?1 AND m.page_url<?2 AND length(b.image_data) BETWEEN 24 AND 262144
             GROUP BY b.id ORDER BY b.last_updated DESC, abs(b.width-32), b.width DESC LIMIT 5
             """;
-        if (sqlite3_prepare_v2(db, sql, -1, out var statement, 0) != 0) return null;
+        if (sqlite3_prepare_v2(db, sql, -1, out var statement, 0) != 0) throw new IOException("网站图标结构不支持");
         try
         {
             if (sqlite3_bind_text(statement, 1, origin, -1, -1) != 0 ||
-                sqlite3_bind_text(statement, 2, origin[..^1] + "0", -1, -1) != 0) return null;
-            while (sqlite3_step(statement) == 100)
+                sqlite3_bind_text(statement, 2, origin[..^1] + "0", -1, -1) != 0) throw new IOException("网站图标查询失败");
+            int code;
+            while ((code = sqlite3_step(statement)) == 100)
             {
                 var data = sqlite3_column_blob(statement, 0);
                 var size = sqlite3_column_bytes(statement, 0);
@@ -106,8 +168,9 @@ internal static partial class WebsiteHistory
                     bitmap.Freeze();
                     return bitmap;
                 }
-                catch (Exception ex) when (ex is IOException or NotSupportedException or ArgumentException or COMException) { }
+                catch (Exception ex) when (ex is IOException or NotSupportedException or ArgumentException or FormatException or COMException) { }
             }
+            if (code != 101) throw new IOException("网站图标快照读取不完整");
             return null;
         }
         finally { sqlite3_finalize(statement); }
