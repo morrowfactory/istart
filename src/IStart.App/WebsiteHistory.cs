@@ -6,7 +6,7 @@ namespace IStart;
 internal sealed record WebsiteVisit(string Url, string Title, long Count, DateTimeOffset LastOpened);
 internal sealed record WebsiteHistoryResult(List<WebsiteVisit> Visits, int ReadProfiles, int FailedProfiles);
 
-internal static class WebsiteHistory
+internal static partial class WebsiteHistory
 {
     private const string Sqlite = "winsqlite3.dll";
     [DllImport(Sqlite, CallingConvention = CallingConvention.Cdecl)] private static extern int sqlite3_open_v2([MarshalAs(UnmanagedType.LPUTF8Str)] string path, out nint db, int flags, nint vfs);
@@ -47,26 +47,11 @@ internal static class WebsiteHistory
     }
 
     private static List<WebsiteVisit> ReadDatabase(string source, CancellationToken token)
+        => WithSnapshot(source, token, db =>
     {
-        var info = new FileInfo(source);
-        if (info.Length > 128 * 1024 * 1024) throw new IOException("浏览器历史过大，本次跳过");
-        var folder = Path.Combine(Path.GetTempPath(), "iStart-sites-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        nint db = 0, statement = 0;
+        nint statement = 0;
         try
         {
-            var snapshot = Path.Combine(folder, "History");
-            // Browser databases may be locked; read only a private, short-lived local snapshot.
-            foreach (var suffix in new[] { "", "-wal", "-shm" })
-            {
-                token.ThrowIfCancellationRequested();
-                if (File.Exists(source + suffix))
-                {
-                    if (new FileInfo(source + suffix).Length > 128 * 1024 * 1024) throw new IOException("历史辅助文件过大");
-                    File.Copy(source + suffix, snapshot + suffix);
-                }
-            }
-            if (sqlite3_open_v2(snapshot, out db, 1, 0) != 0) throw new IOException("无法打开历史快照");
             var sql = "SELECT url,title,visit_count,last_visit_time FROM urls WHERE hidden=0 AND visit_count>0 AND (url LIKE 'https://%' OR url LIKE 'http://%') ORDER BY last_visit_time DESC LIMIT 10000";
             if (sqlite3_prepare_v2(db, sql, -1, out statement, 0) != 0) throw new IOException("浏览器历史结构不支持");
             var result = new List<WebsiteVisit>();
@@ -87,6 +72,34 @@ internal static class WebsiteHistory
         finally
         {
             if (statement != 0) sqlite3_finalize(statement);
+        }
+    });
+
+    private static T WithSnapshot<T>(string source, CancellationToken token, Func<nint, T> read)
+    {
+        var info = new FileInfo(source);
+        if (info.Length > 128 * 1024 * 1024) throw new IOException("浏览器历史过大，本次跳过");
+        var folder = Path.Combine(Path.GetTempPath(), "iStart-sites-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        nint db = 0;
+        try
+        {
+            var snapshot = Path.Combine(folder, "snapshot");
+            // Browser databases may be locked; read only a private, short-lived local snapshot.
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                token.ThrowIfCancellationRequested();
+                if (File.Exists(source + suffix))
+                {
+                    if (new FileInfo(source + suffix).Length > 128 * 1024 * 1024) throw new IOException("历史辅助文件过大");
+                    File.Copy(source + suffix, snapshot + suffix);
+                }
+            }
+            if (sqlite3_open_v2(snapshot, out db, 1, 0) != 0) throw new IOException("无法打开历史快照");
+            return read(db);
+        }
+        finally
+        {
             if (db != 0) sqlite3_close(db);
             try
             {
