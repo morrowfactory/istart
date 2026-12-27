@@ -100,7 +100,7 @@ jobs:
               [STAThread]
               static int Main()
               {
-                  Application.ResourceAssembly = typeof(IStart.App).Assembly;
+                  System.Reflection.Assembly.SetEntryAssembly(typeof(IStart.App).Assembly);
                   var app = new TestApp { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                   app.InitializeComponent();
                   var folder = Path.GetFullPath("isolated");
