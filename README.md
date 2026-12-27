@@ -5,19 +5,19 @@
 | Platform | Independent preview | Download |
 | --- | --- | --- |
 | [Mac](docs/MACOS.md) · macOS 13+, Apple silicon and Intel | [Mac 0.1.0-preview.1](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) | [Universal DMG](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg) |
-| Windows 10/11 · x64 | [Windows 0.2.0-preview.37](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.37) | [Windows installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.37/iStart-Setup-0.2.0-preview.37.exe) |
+| Windows 10/11 · x64 | [Windows 0.2.0-preview.38](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.38) | [Windows installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.38/iStart-Setup-0.2.0-preview.38.exe) |
 
 ## iStart for Windows
 
 A compact, personal Windows Start menu for frequently used apps, recent files, folders, and websites. Keep everyday shortcuts together and your desktop clear.
 
-**0.2.0-preview.37**
+**0.2.0-preview.38**
 
-My Websites now shows site icons saved locally by Chrome and Edge. When an icon is missing or browser history access is off, the menu shows the first letter of the domain. Icons load in the background without sending website addresses to external services.
+My Websites prefers an exact icon from local Chrome and Edge profiles. If none is available, HTTP and HTTPS can share icons for the same host on their default ports. Other ports stay separate. Missing icons use the domain initial without repeated reads on each refresh. No addresses are sent to external services.
 
 The interface follows the Windows display language by default. You can select Simplified Chinese or English in Settings and apply the change immediately. Chinese display languages use Simplified Chinese; English and other currently unsupported languages use English. The menu, Settings, screenshot editor, and updater are localized. App names, filenames, URLs, and release notes retain their original text. See [Interface localization](docs/LOCALIZATION.md).
 
-[Download the Windows x64 installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.37/iStart-Setup-0.2.0-preview.37.exe) · [Release and checksums](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.37) · [All releases](https://github.com/morrowfactory/istart/releases)
+[Download the Windows x64 installer](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.38/iStart-Setup-0.2.0-preview.38.exe) · [Release and checksums](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.38) · [All releases](https://github.com/morrowfactory/istart/releases)
 
 | Windows 11 Fluent | Google |
 | --- | --- |

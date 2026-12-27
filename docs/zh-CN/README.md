@@ -5,19 +5,19 @@
 | 平台 | 独立预览版本 | 下载 |
 | --- | --- | --- |
 | [苹果电脑版](MACOS.md) · macOS 13 及以上，Apple 芯片和 Intel | [Mac 0.1.0-preview.1](https://github.com/morrowfactory/istart/releases/tag/mac-v0.1.0-preview.1) | [Mac 通用 DMG](https://github.com/morrowfactory/istart/releases/download/mac-v0.1.0-preview.1/iStart-Mac-0.1.0-preview.1-universal.dmg) |
-| Windows 10/11 · x64 | [Windows 0.2.0-preview.37](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.37) | [Windows 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.37/iStart-Setup-0.2.0-preview.37.exe) |
+| Windows 10/11 · x64 | [Windows 0.2.0-preview.38](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.38) | [Windows 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.38/iStart-Setup-0.2.0-preview.38.exe) |
 
 ## iStart Windows 版
 
 把常用软件、最近文件、文件夹和网站集中到一个紧凑的 Windows 个人开始菜单，让桌面更清爽。
 
-**0.2.0-preview.37 预览版**
+**0.2.0-preview.38 预览版**
 
-「我的网站」现在显示 Chrome 和 Edge 在本机保存的网站图标。没有可用图标或关闭浏览器历史读取时，显示域名首字母。图标在后台加载，不向外部服务发送网址。
+「我的网站」优先使用 Chrome 和 Edge 本地保存的同来源图标。找不到时，同一主机的 HTTP 和 HTTPS 默认端口可互相补图，其他端口保持隔离。缺图时显示域名首字母，重复刷新不会反复读库。关闭历史读取或清除记录时同步清理图标缓存，全程不向外部服务发送网址。
 
 界面默认跟随 Windows 显示语言，可手动选择简体中文或 English，立即应用并保存。中文系统使用简体中文，英文及暂未支持的系统语言使用英文。主菜单、设置、截屏和升级页提供中英文；软件名、文件名、网址及发布说明保持原文。详见[语言说明与验证](LOCALIZATION.md)。
 
-[下载 Windows x64 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.37/iStart-Setup-0.2.0-preview.37.exe) · [版本与校验文件](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.37) · [所有版本](https://github.com/morrowfactory/istart/releases)
+[下载 Windows x64 安装包](https://github.com/morrowfactory/istart/releases/download/v0.2.0-preview.38/iStart-Setup-0.2.0-preview.38.exe) · [版本与校验文件](https://github.com/morrowfactory/istart/releases/tag/v0.2.0-preview.38) · [所有版本](https://github.com/morrowfactory/istart/releases)
 
 | Windows 11 Fluent | Google |
 | --- | --- |
